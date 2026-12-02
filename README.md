@@ -8,7 +8,7 @@
 
 | 维度 | WebView 壳 | 本项目 |
 | --- | --- | --- |
-| 内存 | 前台 ~250MB（JS 引擎 + DOM + 渲染器） | Coil 按视图尺寸解码 + 48MB 内存缓存硬上限 + RecyclerView 回收离屏位图，缩略图 RGB565 再省一半 |
+| 内存 | 同屏实测 **347MB** PSS（2026-12-02，JS 引擎 + DOM + 渲染器） | 同屏实测 **90MB** PSS（约 1/4）：Coil 按视图尺寸解码 + 48MB 内存缓存硬上限 + RecyclerView 回收离屏位图，缩略图 RGB565 再省一半 |
 | 遥控器焦点 | web 通用焦点，走位不可控 | 原生焦点框架：聚焦放大 + 金色描边，D-pad 导航可预测 |
 | 视频 | onShowCustomView hack 全屏 | Media3 ExoPlayer 平台硬解，电视级控制条 |
 | 更新 | 网站 push 即生效 | 改 app 需重新打包（数据仍走 R2 JSON，改数据不用重打包） |
@@ -51,6 +51,13 @@ adb connect 192.168.101.112:5555
 adb -s 192.168.101.112:5555 install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb -s 192.168.101.112:5555 shell monkey -p xyz.dawei666.album -c android.intent.category.LAUNCHER 1
 ```
+
+## 真机验证（2026-12-02）
+
+- **电视**（MiTV-ASTR0 / HyperOS Android 14 / 纯 32 位）：安装无 ABI 报错；1080p@320dpi → 4 列网格；
+  文件夹栏、金色焦点框、沉浸全屏正常；遥控器左移+确认进灯箱；STR 待机唤醒后进程未被杀（pid 不变）
+- **手机形态**（模拟器 aowu34/arm64）：2 列自适应网格、点按进灯箱、信息栏（文件夹/虚拟日期/序号）正常
+- 内存同屏对照：原生 **90MB** PSS vs 壳 **347MB** PSS（`dumpsys meminfo`，同日同机同数据源）
 
 ## v1 范围（电视画廊核心）
 
