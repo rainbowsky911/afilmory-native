@@ -57,14 +57,7 @@ class MainActivity : Activity() {
 
     private val gridAdapter = GridAdapter { pos -> openItem(pos) }
     private val justifiedAdapter = JustifiedAdapter { pos -> openItem(pos) }
-    private val folderAdapter = FolderAdapter({ key ->
-        val same = key == selectedFolder
-        selectedFolder = key
-        render()
-        // 滚动中再点同一 chip：notifyDataSetChanged 会打断 scroller 停在半路，
-        // 同 web 再点同 tag 重触发 scrollIntoView——补一次 retarget
-        if (same && !tv) scrollBarToSelected()
-    }, { togglePanel() })
+    private val folderAdapter = FolderAdapter({ key -> selectFolder(key) }, { togglePanel() })
     private val panelAdapter = TagPanelAdapter { key ->
         val same = key == selectedFolder
         selectedFolder = key
@@ -194,6 +187,18 @@ class MainActivity : Activity() {
         })
         folderBar.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         folderBar.adapter = folderAdapter
+        // 选中态 notifyItemChanged 保焦点的前提：关掉 change 动画——默认 DefaultItemAnimator
+        // 会把持焦旧 view 移入动画 scrap（脱离布局）→ 框架清焦点落回首焦点位（字标），
+        // 表现为「选中后右键跳去瀑布流钮」（用户反馈+dumpsys 实证 50ms 内丢焦点）
+        (folderBar.itemAnimator as? androidx.recyclerview.widget.SimpleItemAnimator)
+            ?.supportsChangeAnimations = false
+        // clickable 的 TextView 自动变 focusable（实测）：字标在 TV 会多一个焦点位、
+        // 且是焦点重置的落点；TV 去掉（手机/鼠标点击不受影响）
+        if (tv) headerView.findViewById<View>(R.id.wordmark).isFocusable = false
+        // chip 栏只做选中态/文案的原地刷新，无增删动画需求。DefaultItemAnimator 的 change
+        // 动画会把被 notifyItemChanged 的 chip 视图整个重建，遥控器焦点随之丢失、落回首 chip
+        // （用户反馈：选中标签后按左/右从下标 0 开始）。置空后原地重绑、焦点天然保留。
+        folderBar.itemAnimator = null
         installSwipeNav()
 
         // 索引面板：header 占满整行，tag 走原生焦点；遮罩点按收起（同 web）
@@ -290,6 +295,33 @@ class MainActivity : Activity() {
         grid.smoothScrollToPosition(0)
     }
 
+    // chip 点选（TV/手机共用）：切筛选 + 渲染。独立成方法而非写在 folderAdapter 初始化
+    // lambda 里——lambda 内回引 folderAdapter 自身会触发 Kotlin 递归类型推断编译错误。
+    private fun selectFolder(key: String?) {
+        val same = key == selectedFolder
+        selectedFolder = key
+        render()
+        // 滚动中再点同一 chip：notifyDataSetChanged 会打断 scroller 停在半路，
+        // 同 web 再点同 tag 重触发 scrollIntoView——补一次 retarget
+        if (same && !tv) scrollBarToSelected()
+        // TV：选中后焦点必须留在当前 chip，左/右才是「当前标签的邻位」而非从头开始。
+        // 选中态刷新会重建被聚焦的 chip 视图、焦点随之丢失（用户反馈：选中后按左/右
+        // 从下标 0 开始）。preDraw（布局完成后 VH 必存在，post 在慢设备可能早于布局）
+        // 把焦点显式交还选中 chip——与 openPanel 自动聚焦同一套时序保障。
+        if (tv) {
+            val pos = folderAdapter.posOf(key)
+            if (pos >= 0) {
+                folderBar.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+                    override fun onPreDraw(): Boolean {
+                        folderBar.viewTreeObserver.removeOnPreDrawListener(this)
+                        folderBar.findViewHolderForAdapterPosition(pos)?.itemView?.requestFocus()
+                        return true
+                    }
+                })
+            }
+        }
+    }
+
     // chip 栏内容签名：内容没变就不 notifyDataSetChanged——后台数据接管的 render 会
     // 打断进行中的平滑滚动（scroller 目标 child 被 rebind 即停，实测停半路/差几十 px）；
     // 用户点选路径先 notify 再 post 滚动，不受影响
@@ -326,20 +358,23 @@ class MainActivity : Activity() {
     private fun scrollBarToSelected() {
         folderBar.post {
             val idx = folderAdapter.posOf(selectedFolder)
-            if (idx >= 0) {
-                val lm = folderBar.layoutManager as LinearLayoutManager
-                val scroller = object : androidx.recyclerview.widget.LinearSmoothScroller(this) {
-                    override fun getHorizontalSnapPreference() = SNAP_TO_START
-                    // 默认 25ms/inch 在 420dpi 上几百 px 只算几十 ms，chip 栏瞬移（用户反馈
-                    // 太快难受）；改距离正比计时（web scrollIntoView smooth 量级），
-                    // 默认 DecelerateInterpolator 收尾渐缓 = 递渐感。
-                    // 0.9/240-600 用户反馈仍偏慢，收至 0.6/180-450
-                    override fun calculateTimeForScrolling(dx: Int): Int =
-                        (Math.abs(dx) * 0.6f).toInt().coerceIn(180, 450)
-                }
-                scroller.targetPosition = idx
-                lm.startSmoothScroll(scroller)
+            if (idx < 0) return@post
+            val lm = folderBar.layoutManager as LinearLayoutManager
+            val v = lm.findViewByPosition(idx)
+            if (v != null) {
+                // 精确差值平滑滚：选中项左缘对齐 padding 缘。不用 LinearSmoothScroller——
+                // 它会被随后的 notify 打断停在半路（选中项切半截，实证）
+                val dx = v.left - folderBar.paddingLeft
+                if (dx != 0) folderBar.smoothScrollBy(
+                    dx, 0, android.view.animation.DecelerateInterpolator(),
+                    (Math.abs(dx) * 0.6f).toInt().coerceIn(180, 450)
+                )
+            } else {
+                lm.scrollToPositionWithOffset(idx, folderBar.paddingLeft)
             }
+            // 焦点契约：选中后焦点必须留在选中 chip（内部任何清焦点路径都兜底交还），
+            // 否则右键从别处起跳=用户反馈「跳去瀑布流钮/跳好几格」
+            folderBar.findViewHolderForAdapterPosition(idx)?.itemView?.requestFocus()
         }
     }
 

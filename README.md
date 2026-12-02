@@ -145,7 +145,13 @@ adb -s 192.168.101.112:5555 shell monkey -p xyz.dawei666.album -c android.intent
   RV 回滚=观感跳好几格）。改仅选中态变时 notifyItemChanged 旧/新两个 chip（焦点原位
   保留）；结构变（数据接管/面板开合）才全量刷+焦点交还原 chip 位。scrollBarToSelected
   的 posOf 计入索引 chip 插位（修 off-by-one）。**TV 选中后 chip 栏同手机平滑滚到
-  选中项居首**（用户指定：排到第一页、后面的往前滚；原 !tv 门移除）
+  选中项居首**（用户指定：排到第一页、后面的往前滚；原 !tv 门移除）。
+  焦点丢失真因（dumpsys+像素实证）：notifyItemChanged 的默认 change 动画把持焦旧 view
+  移入 scrap → 框架清焦点落回首焦点位（clickable TextView 自动 focusable 的字标）→
+  右键从字标起跳=布局钮。修：folderBar supportsChangeAnimations=false、TV 字标
+  isFocusable=false、滚动改精确差值 smoothScrollBy（LinearSmoothScroller 会被 notify
+  打断停半路致选中项切半截）、scrollBarToSelected 末尾显式 requestFocus 选中 chip 兜底。
+  实证：OK 后白环+金环同叠首格全显，再右一步白环落第二格
 - **慢网首屏静态占位格**（用户反馈：打开除标签外整屏黑）：索引先到即铺
   min(total, 列数×4) 个假卡占位（3:4/1:1 混排仿瀑布流），遮罩收起露出结构；
   占位=比背景亮一档平色 #1A2028 **无动画**（扫光微光版用户反馈太丑动画太多看着累，
