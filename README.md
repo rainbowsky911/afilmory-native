@@ -88,6 +88,32 @@ adb -s 192.168.101.112:5555 shell monkey -p xyz.dawei666.album -c android.intent
   选 2 张 Add 回上传页入队列（缩略图/文件名/大小/等待态、底栏计数正确）；
   老系统兜底 SAF；回调 clipData/OpenableColumns 契约不变；上传页新 UI（文件夹胶囊流/
   队列卡/总进度/管理区）同轮实证
+- **切标签入场动画**（手机+TV）：同 web animate-fade-up 0.7s 上浮+微缩放+逐卡 30ms 错峰，
+  遮罩筛选硬切「闪一下、页面打架」（用户反馈）。LayoutAnimationController 动画进行中清
+  控制器会 NPE 崩在 ViewGroup.dispatchDraw（FLAG_RUN_ANIMATION 还在、mLayoutAnimation
+  已 null，冷启动实测）→ 改对可见卡手动 ViewPropertyAnimator、header 跳过、onBindViewHolder
+  复位防回收残影；TV 同加（用户要求），只动 alpha/位移/缩放不清焦点
+- **头部细节对齐**：⋯ 改三圆点矢量（文本字形基线偏下落在圆圈下缘，用户反馈不协调）；
+  chip 栏与 ≡ 钮同中线（item_pill 的 marginBottom 12dp 是面板行距，chip 栏单行须清零，
+  否则整行撑高推低 ≡ 中心 16px，uiautomator bounds 实证 361=361）
+- **chip 栏平滑滚动手感**：LinearSmoothScroller 默认 25ms/inch 在 420dpi 上几百 px 仅几十 ms
+  瞬移（用户反馈太快）→ 距离正比计时，0.9/240-600 仍偏慢再收 0.6/180-450（web
+  scrollIntoView smooth 量级 + DecelerateInterpolator 递渐）；SNAP_TO_START 已对齐 padding
+  缘再减 offset 会双重计 padding 贴左缘（实测左偏 42px）；后台数据接管 render 的
+  notifyDataSetChanged 会打断进行中 scroller 停半路（3G 到达时机随机故时现时不现）→
+  内容签名不变不 notify；滚动中再点同 chip 补 retarget（同 web 再点同 tag 重触发）
+- **横滑切标签**：逐字移植 web useSwipeNav（|dx|>70dp、<600ms、明显横向、左右 10% 边缘避让、
+  纵滚 >40dp 放弃、tag 栏自身不触发、15ms 轻震），只监听不拦截竖滚不受影响；模拟器实证
+  旅游→桢桢 切换+chip 栏递渐前滚
+- **加载页同 web SplashScreen**：手机=四打字点 1.4s bounce（-10dp、alpha 0.3→1、逐点 0.2s
+  错峰）取代转圈（用户反馈黑屏转圈丑）；TV=锦瑟四句整阕淡入+署名 0.5s+打字点 0.7s。
+  TV 冷启动加载窗口仅几百 ms 难截：临时黑洞代理（global http_proxy 10.255.255.1:80）挂起
+  manifest 请求留住加载页实证整阕+署名+点，截毕立即恢复 :0
+- **字标单击=home**（同 web goHome）：回照片墙全部标签、收面板、恢复头部、平滑回顶
+  （render(scrollTop=false) + smoothScrollToPosition）；TV 不加焦点位免扰遥控器走位地图
+- **TV 形态收口**（用户明确）：回顶浮钮 TV 隐藏（updateBackTop 加 !tv）；上传入口 TV 本就
+  无（仅在手机 ⋯ 菜单）；竖缝占位/锦瑟/入场动画 TV 共享生效；TV 深滚实证无回顶钮、
+  D-pad 金边焦点正常
 
 ## v1 范围（电视画廊核心）
 

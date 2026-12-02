@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 加载打字点（同 web SplashScreen typing-dot 的 6px 圆点） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#B3FFFFFF" />
+</shape>

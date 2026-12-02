@@ -21,6 +21,7 @@
         android:paddingBottom="12dp">
 
         <TextView
+            android:id="@+id/wordmark"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="serif"
@@ -98,17 +99,16 @@
                 android:textSize="15sp" />
         </LinearLayout>
 
-        <!-- 手机：⋯ 圆钮（同 web kebab overflow），菜单收拢上传/照片/视频/布局 -->
-        <TextView
+        <!-- 手机：⋯ 圆钮（同 web kebab overflow），菜单收拢上传/照片/视频/布局；
+             三圆点用矢量居中（文本字形基线偏下，用户反馈不协调） -->
+        <ImageView
             android:id="@+id/menu_btn"
             android:layout_width="36dp"
             android:layout_height="36dp"
             android:background="@drawable/icon_btn_bg"
             android:focusable="true"
-            android:gravity="center"
-            android:text="⋯"
-            android:textColor="#B3FFFFFF"
-            android:textSize="18sp"
+            android:scaleType="center"
+            android:src="@drawable/ic_kebab"
             android:visibility="gone" />
     </LinearLayout>
 
@@ -133,7 +133,7 @@
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
             android:paddingTop="8dp"
-            android:paddingBottom="10dp" />
+            android:paddingBottom="8dp" />
 
         <View
             android:id="@+id/folder_fade"

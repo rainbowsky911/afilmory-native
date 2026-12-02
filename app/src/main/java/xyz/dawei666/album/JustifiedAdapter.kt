@@ -46,6 +46,10 @@ class JustifiedAdapter(private val onClick: (Int) -> Unit) : RecyclerView.Adapte
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val r = rows[position]
+        // 入场动画残影防护：回收复用的 view 可能还在 fade-up 半路，bind 时复位
+        holder.row.animate().cancel()
+        holder.row.alpha = 1f; holder.row.translationY = 0f
+        holder.row.scaleX = 1f; holder.row.scaleY = 1f
         val ctx = holder.row.context
         val rvWidth = rv?.width?.takeIf { it > 0 }
             ?: ctx.resources.displayMetrics.widthPixels

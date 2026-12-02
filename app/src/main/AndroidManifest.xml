@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 横滑切标签的 15ms 轻震反馈（同 web navigator.vibrate） -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- TV 优先但手机也能装：leanback/触摸屏都不强制 -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />

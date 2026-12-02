@@ -38,13 +38,17 @@ class MainActivity : Activity() {
     private lateinit var folderBar: RecyclerView
     private lateinit var grid: RecyclerView
     private lateinit var loadingOverlay: View
+    private lateinit var splashPoem: View
+    private lateinit var splashSign: View
+    private lateinit var splashDots: android.widget.LinearLayout
+    private val dotAnims = mutableListOf<android.animation.ObjectAnimator>()
     private lateinit var errorOverlay: View
     private lateinit var errorText: TextView
     private lateinit var countText: TextView
     private lateinit var modePhoto: TextView
     private lateinit var modeVideo: TextView
     private lateinit var layoutBtn: TextView
-    private lateinit var menuBtn: TextView
+    private lateinit var menuBtn: android.widget.ImageView
     private lateinit var expandBtn: TextView
     private lateinit var backTop: TextView
     private lateinit var panelSheet: View
@@ -56,13 +60,19 @@ class MainActivity : Activity() {
     private val gridAdapter = GridAdapter { pos -> openItem(pos) }
     private val justifiedAdapter = JustifiedAdapter { pos -> openItem(pos) }
     private val folderAdapter = FolderAdapter({ key ->
+        val same = key == selectedFolder
         selectedFolder = key
         render()
+        // 滚动中再点同一 chip：notifyDataSetChanged 会打断 scroller 停在半路，
+        // 同 web 再点同 tag 重触发 scrollIntoView——补一次 retarget
+        if (same && !tv) scrollBarToSelected()
     }, { togglePanel() })
     private val panelAdapter = TagPanelAdapter { key ->
+        val same = key == selectedFolder
         selectedFolder = key
         closePanel()
         render()
+        if (same && !tv) scrollBarToSelected()
     }
     private lateinit var headerAdapter: HeaderAdapter
     private lateinit var panelOverlay: View
@@ -92,6 +102,9 @@ class MainActivity : Activity() {
 
         grid = findViewById(R.id.grid)
         loadingOverlay = findViewById(R.id.loading_overlay)
+        splashPoem = findViewById(R.id.splash_poem)
+        splashSign = findViewById(R.id.splash_sign)
+        splashDots = findViewById(R.id.splash_dots)
         errorOverlay = findViewById(R.id.error_overlay)
         errorText = findViewById(R.id.error_text)
         tv = isTv()
@@ -129,6 +142,7 @@ class MainActivity : Activity() {
         folderAdapter.mobile = !tv
         panelAdapter.mobile = !tv
         expandBtn.setOnClickListener { togglePanel() }
+        headerView.findViewById<View>(R.id.wordmark).setOnClickListener { goHome() }
         // ⋯ 菜单（同 web AppHeader overflow）：上传/照片/视频/布局收拢，点后自动收起
         val menuView = LayoutInflater.from(this).inflate(R.layout.menu_mobile, null)
         menuPhoto = menuView.findViewById(R.id.menu_photo)
@@ -183,6 +197,7 @@ class MainActivity : Activity() {
         })
         folderBar.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         folderBar.adapter = folderAdapter
+        installSwipeNav()
 
         // 索引面板：header 占满整行，tag 走原生焦点；遮罩点按收起（同 web）
         panelOverlay = findViewById(R.id.tag_panel_overlay)
@@ -235,14 +250,62 @@ class MainActivity : Activity() {
 
     private fun atTop(): Boolean = grid.computeVerticalScrollOffset() == 0
 
-    // 回顶浮钮（同 web BackToTop）：滚过 1.5 屏淡入、近顶淡出；面板开着时不抢层
+    // 回顶浮钮（同 web BackToTop）：滚过 1.5 屏淡入、近顶淡出；面板开着时不抢层。
+    // TV 不做（用户明确：遥控器场景无此惯例，仅手机保留）
     private fun updateBackTop() {
-        val show = !panelOpen &&
+        val show = !tv && !panelOpen &&
             grid.computeVerticalScrollOffset() > resources.displayMetrics.heightPixels * 1.5
         backTop.isClickable = show
         backTop.animate().alpha(if (show) 1f else 0f)
             .translationY(if (show) 0f else dp(this, 12).toFloat())
             .setDuration(200).start()
+    }
+
+    // 字标单击 = home（同 web goHome）：回照片墙全部标签、收面板、恢复头部、平滑回顶。
+    // TV 不加焦点位（遥控器走位地图不变），仅手机/鼠标可点
+    private fun goHome() {
+        if (panelOpen) closePanel()
+        mode = "photo"
+        selectedFolder = null
+        headerAdapter.setVisible(true)
+        render(scrollTop = false)
+        grid.smoothScrollToPosition(0)
+    }
+
+    // chip 栏内容签名：内容没变就不 notifyDataSetChanged——后台数据接管的 render 会
+    // 打断进行中的平滑滚动（scroller 目标 child 被 rebind 即停，实测停半路/差几十 px）；
+    // 用户点选路径先 notify 再 post 滚动，不受影响
+    private var lastFolderSig: String? = null
+    private fun notifyFolderBar() {
+        val sig = folderAdapter.tags.joinToString(",") { it.key } +
+            "/${folderAdapter.total}/${folderAdapter.selected}/${folderAdapter.expanded}"
+        if (sig != lastFolderSig) {
+            lastFolderSig = sig
+            folderAdapter.notifyDataSetChanged()
+        }
+    }
+
+    // 选中 chip 平滑滚到距左缘 16dp（同 web scrollIntoView smooth inline start）。
+    // SNAP_TO_START 已对齐 padding 缘，再减 offset 会双重计 padding 滚到贴左缘（实测左偏 42px）
+    private fun scrollBarToSelected() {
+        folderBar.post {
+            val idx = if (selectedFolder == null) 0
+            else folderAdapter.tags.indexOfFirst { it.key == selectedFolder } + 1
+            if (idx >= 0) {
+                val lm = folderBar.layoutManager as LinearLayoutManager
+                val scroller = object : androidx.recyclerview.widget.LinearSmoothScroller(this) {
+                    override fun getHorizontalSnapPreference() = SNAP_TO_START
+                    // 默认 25ms/inch 在 420dpi 上几百 px 只算几十 ms，chip 栏瞬移（用户反馈
+                    // 太快难受）；改距离正比计时（web scrollIntoView smooth 量级），
+                    // 默认 DecelerateInterpolator 收尾渐缓 = 递渐感。
+                    // 0.9/240-600 用户反馈仍偏慢，收至 0.6/180-450
+                    override fun calculateTimeForScrolling(dx: Int): Int =
+                        (Math.abs(dx) * 0.6f).toInt().coerceIn(180, 450)
+                }
+                scroller.targetPosition = idx
+                lm.startSmoothScroll(scroller)
+            }
+        }
     }
 
     // 按 模式×布局 选 LayoutManager+适配器：视频恒等高网格；照片=瀑布流/照片墙。
@@ -311,14 +374,14 @@ class MainActivity : Activity() {
     }
 
     private fun load() {
-        if (Repo.photos.isEmpty()) loadingOverlay.visibility = View.VISIBLE
+        if (Repo.photos.isEmpty()) showSplash()
         errorOverlay.visibility = View.GONE
 
         scope.launch {
             // 1. SWR：30 分钟内的磁盘快照立即渲染（慢网/断网也准点进，同 web）
             if (Repo.readCache()) {
                 render()
-                loadingOverlay.visibility = View.GONE
+                hideSplash()
             }
             // 2. 轻量首屏索引（几百字节）：全量未到前先出 tag 栏
             launch {
@@ -349,15 +412,103 @@ class MainActivity : Activity() {
                 Repo.loaded = true
                 Repo.writeCache(raw.first, raw.second)
                 render()
-                loadingOverlay.visibility = View.GONE
+                hideSplash()
             } catch (e: Exception) {
                 if (Repo.photos.isEmpty()) {
-                    loadingOverlay.visibility = View.GONE
+                    hideSplash()
                     errorOverlay.visibility = View.VISIBLE
                     errorText.text = "加载失败：${e.message}"
                 }
             }
         }
+    }
+
+    // 加载遮罩（同 web SplashScreen）：TV=锦瑟整阕淡入+署名 0.5s+打字点 0.7s；手机=仅打字点。
+    // 打字点 1.4s bounce（translateY -10dp + alpha 0.3→1），逐点 0.2s 错峰，取代转圈
+    private fun showSplash() {
+        loadingOverlay.visibility = View.VISIBLE
+        splashPoem.visibility = if (tv) View.VISIBLE else View.GONE
+        splashSign.visibility = if (tv) View.VISIBLE else View.GONE
+        if (tv) {
+            splashPoem.alpha = 0f
+            splashPoem.animate().alpha(1f).setDuration(250).start()
+            splashSign.alpha = 0f
+            splashSign.animate().alpha(1f).setStartDelay(500).setDuration(250).start()
+            splashDots.alpha = 0f
+            splashDots.animate().alpha(1f).setStartDelay(700).setDuration(250).start()
+        } else {
+            splashDots.alpha = 1f
+        }
+        dotAnims.forEach { it.cancel() }; dotAnims.clear()
+        for (i in 0 until splashDots.childCount) {
+            val d = splashDots.getChildAt(i)
+            val a = android.animation.ObjectAnimator.ofPropertyValuesHolder(
+                d,
+                android.animation.PropertyValuesHolder.ofKeyframe(
+                    "alpha",
+                    android.animation.Keyframe.ofFloat(0f, 0.3f),
+                    android.animation.Keyframe.ofFloat(0.4f, 1f),
+                    android.animation.Keyframe.ofFloat(0.8f, 0.3f),
+                    android.animation.Keyframe.ofFloat(1f, 0.3f)
+                ),
+                android.animation.PropertyValuesHolder.ofKeyframe(
+                    "translationY",
+                    android.animation.Keyframe.ofFloat(0f, 0f),
+                    android.animation.Keyframe.ofFloat(0.4f, -dp(this, 10).toFloat()),
+                    android.animation.Keyframe.ofFloat(0.8f, 0f),
+                    android.animation.Keyframe.ofFloat(1f, 0f)
+                )
+            )
+            a.duration = 1400
+            a.repeatCount = android.animation.ValueAnimator.INFINITE
+            a.startDelay = i * 200L
+            a.start()
+            dotAnims.add(a)
+        }
+    }
+
+    private fun hideSplash() {
+        loadingOverlay.visibility = View.GONE
+        dotAnims.forEach { it.cancel() }; dotAnims.clear()
+    }
+
+    // 手机手势：网格上左右滑切换标签（参数逐字同 web useSwipeNav）：
+    // |dx|>70dp、<600ms、明显横向；左右 10% 边缘避让；手势中纵滚 >40dp 放弃；
+    // 头部/tag 栏自身不触发；只监听不拦截，竖向滚动完全不受影响
+    private fun installSwipeNav() {
+        if (tv) return
+        var sx = 0f; var sy = 0f; var st = 0L; var sScroll = 0; var tracking = false
+        grid.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+            override fun onInterceptTouchEvent(rv: RecyclerView, e: android.view.MotionEvent): Boolean {
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        val headerBottom = headerView.top + headerView.height
+                        tracking = !panelOpen && e.y >= headerBottom
+                        sx = e.x; sy = e.y; st = System.currentTimeMillis()
+                        sScroll = grid.computeVerticalScrollOffset()
+                    }
+                    android.view.MotionEvent.ACTION_UP -> {
+                        if (!tracking) return false
+                        tracking = false
+                        val dx = e.x - sx; val dy = e.y - sy
+                        val dt = System.currentTimeMillis() - st
+                        if (Math.abs(grid.computeVerticalScrollOffset() - sScroll) > dp(this@MainActivity, 40)) return false
+                        if (dt >= 600 || Math.abs(dx) <= dp(this@MainActivity, 70) || Math.abs(dx) <= Math.abs(dy)) return false
+                        val w = resources.displayMetrics.widthPixels
+                        if (sx < w * 0.1f || sx > w * 0.9f) return false
+                        val keys = listOf<String?>(null) + folderAdapter.tags.map { it.key }
+                        val i = keys.indexOf(selectedFolder)
+                        val ni = if (dx < 0) i + 1 else i - 1 // 左滑→下一个标签；右滑→上一个
+                        if (ni < 0 || ni >= keys.size) return false
+                        selectedFolder = keys[ni]
+                        render()
+                        @Suppress("DEPRECATION")
+                        (getSystemService(VIBRATOR_SERVICE) as android.os.Vibrator).vibrate(15)
+                    }
+                }
+                return false
+            }
+        })
     }
 
     private fun renderFolderBarFromIndex() {
@@ -367,12 +518,12 @@ class MainActivity : Activity() {
         folderAdapter.tags = tags
         folderAdapter.total = Repo.indexFolders.sumOf { it.count }
         folderAdapter.selected = selectedFolder
-        folderAdapter.notifyDataSetChanged()
+        notifyFolderBar()
     }
 
     private var lastUserKey: String? = null
 
-    private fun render() {
+    private fun render(scrollTop: Boolean = true) {
         // 仅用户主动切换（模式/文件夹/布局）才回顶；后台数据接管不打断滚动位置
         val userKey = "$mode/$selectedFolder/$layout"
         val userChanged = userKey != lastUserKey
@@ -428,17 +579,32 @@ class MainActivity : Activity() {
         applyGrid()
         gridAdapter.notifyDataSetChanged()
         justifiedAdapter.notifyDataSetChanged()
-        folderAdapter.notifyDataSetChanged()
+        notifyFolderBar()
         headerAdapter.setVisible(true) // 筛选切换算活动，头部恢复可见
-        if (userChanged) grid.scrollToPosition(0)
-        // 手机同 web：选中标签自动滚到最左端（点哪个哪个滚出来，不必手滑去找）
-        if (userChanged && !tv) {
-            folderBar.post {
-                val idx = if (selectedFolder == null) 0
-                else folderAdapter.tags.indexOfFirst { it.key == selectedFolder } + 1
-                if (idx >= 0) {
-                    (folderBar.layoutManager as LinearLayoutManager)
-                        .scrollToPositionWithOffset(idx, dp(this, 16))
+        if (userChanged && scrollTop) grid.scrollToPosition(0)
+        // 手机同 web：选中标签平滑滚到最左端（web scrollIntoView smooth inline start；
+        // 用户反馈要「有一点小动画，后面的 tag 往前滚动」）
+        if (userChanged && !tv) scrollBarToSelected()
+        // 入场同 web animate-fade-up：0.7s 上浮+微缩放+逐卡 30ms 错峰，遮罩筛选切换的
+        // 网格重加载跳变（用户反馈硬切「闪一下、页面打架」）；TV 同样要（用户明确要求），
+        // 只动 alpha/位移/缩放不清焦点，D-pad 走位不受影响
+        if (userChanged) {
+            // 不用 LayoutAnimationController：动画进行中清控制器会 NPE 崩在
+            // ViewGroup.dispatchDraw（FLAG_RUN_ANIMATION 还在、mLayoutAnimation 已 null，
+            // 冷启动实测崩溃）。改对可见卡逐个手动错峰 ViewPropertyAnimator；
+            // header 跳过（同 web 不重挂载、不参与入场）
+            grid.post {
+                val rise = dp(this, 24).toFloat()
+                val interp = android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f)
+                var delay = 0L
+                for (i in 0 until grid.childCount) {
+                    val v = grid.getChildAt(i)
+                    if (grid.getChildAdapterPosition(v) == 0) continue
+                    v.animate().cancel()
+                    v.alpha = 0f; v.translationY = rise; v.scaleX = 0.94f; v.scaleY = 0.94f
+                    v.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+                        .setStartDelay(delay).setDuration(700).setInterpolator(interp).start()
+                    delay += 30
                 }
             }
         }

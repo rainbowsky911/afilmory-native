@@ -50,6 +50,10 @@ class GridAdapter(private val onClick: (Int) -> Unit) : RecyclerView.Adapter<Gri
     override fun onBindViewHolder(holder: VH, position: Int) {
         val item = items[position]
         holder.root.tag = position
+        // 入场动画残影防护：回收复用的 view 可能还在 fade-up 半路，bind 时复位
+        holder.root.animate().cancel()
+        holder.root.alpha = 1f; holder.root.translationY = 0f
+        holder.root.scaleX = 1f; holder.root.scaleY = 1f
 
         // 宽度由 LayoutManager 分配，高度按宽算：照片墙/视频 4:3 等高（电视画廊惯例），
         // 瀑布流按 manifest 宽高比（缺尺寸兜底 1:1，同 web；视频封面 16:9）

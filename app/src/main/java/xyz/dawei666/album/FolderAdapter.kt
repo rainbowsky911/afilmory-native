@@ -27,6 +27,9 @@ class FolderAdapter(private val onClick: (String?) -> Unit, private val onExpand
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val layout = if (mobile) R.layout.item_pill else R.layout.item_folder
         val v = LayoutInflater.from(parent.context).inflate(layout, parent, false) as TextView
+        // item_pill 的 marginBottom 12dp 是面板流式行距；chip 栏单行不需要，
+        // 留着会把整行撑高、同排 ≡ 圆钮中心线被推低（用户反馈不在一条线）
+        if (mobile) (v.layoutParams as RecyclerView.LayoutParams).bottomMargin = 0
         v.setOnClickListener {
             val pos = it.tag as? Int ?: return@setOnClickListener
             if (!mobile && pos == itemCount - 1) onExpand()
