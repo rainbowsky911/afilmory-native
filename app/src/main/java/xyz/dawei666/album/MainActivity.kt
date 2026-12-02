@@ -45,15 +45,13 @@ class MainActivity : Activity() {
     private lateinit var errorOverlay: View
     private lateinit var errorText: TextView
     private lateinit var countText: TextView
-    private lateinit var modePhoto: TextView
-    private lateinit var modeVideo: TextView
+    private lateinit var modeBtn: TextView
     private lateinit var layoutBtn: TextView
     private lateinit var menuBtn: android.widget.ImageView
     private lateinit var expandBtn: TextView
     private lateinit var backTop: TextView
     private lateinit var panelSheet: View
-    private lateinit var menuPhoto: TextView
-    private lateinit var menuVideo: TextView
+    private lateinit var menuMode: TextView
     private lateinit var menuLayout: TextView
     private lateinit var menuPopup: android.widget.PopupWindow
 
@@ -122,16 +120,16 @@ class MainActivity : Activity() {
         topBar = headerView.findViewById(R.id.top_bar)
         folderBar = headerView.findViewById(R.id.folder_bar)
         countText = headerView.findViewById(R.id.count_text)
-        modePhoto = headerView.findViewById(R.id.mode_photo)
-        modeVideo = headerView.findViewById(R.id.mode_video)
+        modeBtn = headerView.findViewById(R.id.mode_btn)
         layoutBtn = headerView.findViewById(R.id.layout_btn)
         menuBtn = headerView.findViewById(R.id.menu_btn)
         expandBtn = headerView.findViewById(R.id.expand_btn)
         // 形态分叉（同 web）：TV 保留 chip 组+末位索引 chip；手机=⋯ 菜单+右缘常驻展开钮+渐隐
         headerView.findViewById<View>(R.id.tv_actions).visibility = if (tv) View.VISIBLE else View.GONE
         menuBtn.visibility = if (tv) View.GONE else View.VISIBLE
+        // 手机展开钮常驻右缘；TV 走 row 内第一屏索引 chip（浮钮与 chip 重叠焦点不可达）
         expandBtn.visibility = if (tv) View.GONE else View.VISIBLE
-        headerView.findViewById<View>(R.id.folder_fade).visibility = if (tv) View.GONE else View.VISIBLE
+        headerView.findViewById<View>(R.id.folder_fade).visibility = View.VISIBLE
         headerView.findViewById<View>(R.id.header_line).visibility = if (tv) View.GONE else View.VISIBLE
         folderBar.setPaddingRelative(
             dp(this, 16), folderBar.paddingTop,
@@ -144,8 +142,7 @@ class MainActivity : Activity() {
         headerView.findViewById<View>(R.id.wordmark).setOnClickListener { goHome() }
         // ⋯ 菜单（同 web AppHeader overflow）：上传/照片/视频/布局收拢，点后自动收起
         val menuView = LayoutInflater.from(this).inflate(R.layout.menu_mobile, null)
-        menuPhoto = menuView.findViewById(R.id.menu_photo)
-        menuVideo = menuView.findViewById(R.id.menu_video)
+        menuMode = menuView.findViewById(R.id.menu_mode)
         menuLayout = menuView.findViewById(R.id.menu_layout)
         menuPopup = android.widget.PopupWindow(
             menuView, dp(this, 240), android.view.ViewGroup.LayoutParams.WRAP_CONTENT, true
@@ -160,8 +157,7 @@ class MainActivity : Activity() {
             menuPopup.dismiss()
             startActivity(Intent(this, UploadActivity::class.java))
         }
-        menuPhoto.setOnClickListener { menuPopup.dismiss(); mode = "photo"; selectedFolder = null; render() }
-        menuVideo.setOnClickListener { menuPopup.dismiss(); mode = "video"; selectedFolder = null; render() }
+        menuMode.setOnClickListener { menuPopup.dismiss(); mode = if (mode == "photo") "video" else "photo"; selectedFolder = null; render() }
         menuLayout.setOnClickListener {
             menuPopup.dismiss()
             layout = if (layout == "masonry") "justified" else "masonry"
@@ -170,6 +166,8 @@ class MainActivity : Activity() {
         }
         backTop = findViewById(R.id.back_top)
         backTop.setOnClickListener { grid.smoothScrollToPosition(0) }
+        // 焦点态改变重算透明度：TV 常态半透、聚焦全透（updateBackTop 内按 hasFocus 分支）
+        backTop.setOnFocusChangeListener { _, _ -> updateBackTop() }
         headerAdapter = HeaderAdapter(headerView)
 
         grid.addItemDecoration(object : RecyclerView.ItemDecoration() {
@@ -230,8 +228,7 @@ class MainActivity : Activity() {
             false
         }
 
-        modePhoto.setOnClickListener { mode = "photo"; selectedFolder = null; render() }
-        modeVideo.setOnClickListener { mode = "video"; selectedFolder = null; render() }
+        modeBtn.setOnClickListener { mode = if (mode == "photo") "video" else "photo"; selectedFolder = null; render() }
         layoutBtn.setOnClickListener {
             layout = if (layout == "masonry") "justified" else "masonry"
             getSharedPreferences("album", MODE_PRIVATE).edit().putString("layout", layout).apply()
@@ -240,6 +237,18 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.retry_btn).setOnClickListener { load() }
 
         applyGrid()
+        // 首张缩略图到达 → 骨架相结束（两适配器占位切回同色），慢网首屏不再整屏黑
+        val firstLightCb = {
+            if (!firstLight) {
+                firstLight = true
+                gridAdapter.skeleton = false
+                justifiedAdapter.skeleton = false
+                gridAdapter.notifyDataSetChanged()
+                justifiedAdapter.notifyDataSetChanged()
+            }
+        }
+        gridAdapter.onFirstLight = firstLightCb
+        justifiedAdapter.onFirstLight = firstLightCb
         load()
     }
 
@@ -250,14 +259,24 @@ class MainActivity : Activity() {
     private fun atTop(): Boolean = grid.computeVerticalScrollOffset() == 0
 
     // 回顶浮钮（同 web BackToTop）：滚过 1.5 屏淡入、近顶淡出；面板开着时不抢层。
-    // TV 不做（用户明确：遥控器场景无此惯例，仅手机保留）
+    // TV 同有（用户新需求推翻早前「TV 不做」）：淡淡的半透箭头、遥控器可焦点选中；
+    // 隐藏时不可焦点，免 D-pad 踩隐形钮；回顶后焦点交还 header
     private fun updateBackTop() {
-        val show = !tv && !panelOpen &&
+        val show = !panelOpen &&
             grid.computeVerticalScrollOffset() > resources.displayMetrics.heightPixels * 1.5
         backTop.isClickable = show
-        backTop.animate().alpha(if (show) 1f else 0f)
+        backTop.isFocusable = show
+        // 0.5 用户反馈太淡看不清；0.8 仍「淡淡的」但亮照片上可辨，聚焦全透+金环
+        val alpha = if (!show) 0f else if (tv && !backTop.hasFocus()) 0.8f else 1f
+        backTop.animate().alpha(alpha)
+            .scaleX(if (backTop.hasFocus()) 1.06f else 1f)
+            .scaleY(if (backTop.hasFocus()) 1.06f else 1f)
             .translationY(if (show) 0f else dp(this, 12).toFloat())
             .setDuration(200).start()
+        if (!show && backTop.hasFocus()) {
+            backTop.clearFocus()
+            backTop.post { grid.getChildAt(0)?.requestFocus() }
+        }
     }
 
     // 字标单击 = home（同 web goHome）：回照片墙全部标签、收面板、恢复头部、平滑回顶。
@@ -274,22 +293,39 @@ class MainActivity : Activity() {
     // chip 栏内容签名：内容没变就不 notifyDataSetChanged——后台数据接管的 render 会
     // 打断进行中的平滑滚动（scroller 目标 child 被 rebind 即停，实测停半路/差几十 px）；
     // 用户点选路径先 notify 再 post 滚动，不受影响
-    private var lastFolderSig: String? = null
+    private var lastFolderStruct: String? = null
+    private var lastFolderSelected: String? = null
     private fun notifyFolderBar() {
-        val sig = folderAdapter.tags.joinToString(",") { it.key } +
-            "/${folderAdapter.total}/${folderAdapter.selected}/${folderAdapter.expanded}"
-        if (sig != lastFolderSig) {
-            lastFolderSig = sig
+        val struct = folderAdapter.tags.joinToString(",") { it.key } +
+            "/${folderAdapter.total}/${folderAdapter.expanded}"
+        val sel = folderAdapter.selected
+        if (struct == lastFolderStruct) {
+            // 仅选中态变：只刷新旧两个 chip。整行 notifyDataSetChanged 会重建视图、
+            // 遥控器焦点落回首 chip（用户反馈：选中哈尔滨后再按右从头开始）
+            if (sel != lastFolderSelected) {
+                folderAdapter.posOf(lastFolderSelected).takeIf { it >= 0 }
+                    ?.let { folderAdapter.notifyItemChanged(it) }
+                folderAdapter.posOf(sel).takeIf { it >= 0 }
+                    ?.let { folderAdapter.notifyItemChanged(it) }
+            }
+        } else {
+            // 结构变（数据接管/面板开合）：全量刷，但焦点交还原 chip 位
+            val focusedPos =
+                if (folderBar.hasFocus()) folderBar.findFocus()?.tag as? Int else null
             folderAdapter.notifyDataSetChanged()
+            if (focusedPos != null) folderBar.post {
+                folderBar.findViewHolderForAdapterPosition(focusedPos)?.itemView?.requestFocus()
+            }
         }
+        lastFolderStruct = struct
+        lastFolderSelected = sel
     }
 
     // 选中 chip 平滑滚到距左缘 16dp（同 web scrollIntoView smooth inline start）。
     // SNAP_TO_START 已对齐 padding 缘，再减 offset 会双重计 padding 滚到贴左缘（实测左偏 42px）
     private fun scrollBarToSelected() {
         folderBar.post {
-            val idx = if (selectedFolder == null) 0
-            else folderAdapter.tags.indexOfFirst { it.key == selectedFolder } + 1
+            val idx = folderAdapter.posOf(selectedFolder)
             if (idx >= 0) {
                 val lm = folderBar.layoutManager as LinearLayoutManager
                 val scroller = object : androidx.recyclerview.widget.LinearSmoothScroller(this) {
@@ -373,6 +409,7 @@ class MainActivity : Activity() {
     }
 
     private fun load() {
+        firstLight = false
         if (Repo.photos.isEmpty()) showSplash()
         errorOverlay.visibility = View.GONE
 
@@ -518,22 +555,63 @@ class MainActivity : Activity() {
         folderAdapter.total = Repo.indexFolders.sumOf { it.count }
         folderAdapter.selected = selectedFolder
         notifyFolderBar()
+        // 索引先到：静态占位格立即铺首屏（只占位不表演），遮罩收起露出结构；
+        // 全量 manifest 到达后 render() 接管真数据（用户反馈慢网打开下面整屏黑）
+        buildSkeletonGrid()
+        hideSplash()
+    }
+
+    // 骨架格：按索引总数铺 min(total, 列数×4) 个假卡（3:4 与 1:1 混排仿瀑布流纹理），
+    // 点击无效（openItem 有 loaded 门槛）；真数据到达即被 render() 替换
+    private fun buildSkeletonGrid() {
+        val n = minOf(folderAdapter.total, spanCount() * 4)
+        val fakes = (0 until n).map {
+            Photo(
+                id = "sk$it", title = "", s3Key = "", folder = "", dateTaken = "",
+                lastModified = "", width = 3, height = if (it % 3 == 0) 3 else 4,
+                size = 0, thumbnailKey = null, previewKey = null, hidden = false
+            )
+        }
+        gridAdapter.skeleton = true
+        gridAdapter.items = fakes
+        gridAdapter.notifyDataSetChanged()
+        justifiedAdapter.skeleton = true
+        val targetDp = if (tv) {
+            (resources.configuration.screenHeightDp * 0.32).toInt().coerceIn(180, 420)
+        } else 180
+        justifiedAdapter.targetHPx = dp(this, targetDp)
+        justifiedAdapter.gapPx = 2
+        val rvW = grid.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val innerW = rvW - 2 * dp(this, 5) - dp(this, 3)
+        justifiedAdapter.photos = fakes
+        justifiedAdapter.rows = JustifiedAdapter.buildRows(
+            fakes, justifiedAdapter.targetHPx, innerW, justifiedAdapter.gapPx
+        )
+        justifiedAdapter.notifyDataSetChanged()
     }
 
     private var lastUserKey: String? = null
+    private var firstLight = false // 首张缩略图到达：骨架相结束，占位切回同色免竖缝
 
     private fun render(scrollTop: Boolean = true) {
+        // 全量未到：保留骨架格与索引 tag 栏，只同步选中态（点 tag/翻布局不抹骨架）
+        if (!Repo.loaded) {
+            folderAdapter.selected = selectedFolder
+            notifyFolderBar()
+            return
+        }
+        gridAdapter.skeleton = !firstLight
+        justifiedAdapter.skeleton = !firstLight
         // 仅用户主动切换（模式/文件夹/布局）才回顶；后台数据接管不打断滚动位置
         val userKey = "$mode/$selectedFolder/$layout"
         val userChanged = userKey != lastUserKey
         lastUserKey = userKey
-        modePhoto.isSelected = mode == "photo"
-        modeVideo.isSelected = mode == "video"
+        // 二元开关只列「去向」：当前模式由内容自明，选中态冗余（用户定案省一个按钮）；
+        // 布局钮同规则（邻钮语义统一=点了去哪），菜单同
+        modeBtn.text = if (mode == "photo") "🎬 视频" else "📸 照片"
         layoutBtn.visibility = if (mode == "photo") View.VISIBLE else View.GONE
-        layoutBtn.text = if (layout == "masonry") "▦ 瀑布流" else "▤ 照片墙"
-        // ⋯ 菜单态：当前模式打点淡底；布局项同 web 只列「另一个」
-        menuPhoto.isSelected = mode == "photo"
-        menuVideo.isSelected = mode == "video"
+        layoutBtn.text = if (layout == "masonry") "▤ 照片墙" else "▦ 瀑布流"
+        menuMode.text = if (mode == "photo") "🎬 视频" else "📸 照片"
         menuLayout.text = if (layout == "masonry") "▤ 照片墙" else "▦ 瀑布流"
 
         if (mode == "photo") {
@@ -581,9 +659,10 @@ class MainActivity : Activity() {
         notifyFolderBar()
         headerAdapter.setVisible(true) // 筛选切换算活动，头部恢复可见
         if (userChanged && scrollTop) grid.scrollToPosition(0)
-        // 手机同 web：选中标签平滑滚到最左端（web scrollIntoView smooth inline start；
-        // 用户反馈要「有一点小动画，后面的 tag 往前滚动」）
-        if (userChanged && !tv) scrollBarToSelected()
+        // 选中标签平滑滚到最左端（web scrollIntoView smooth inline start；
+        // 用户反馈要「有一点小动画，后面的 tag 往前滚动」）；TV 同权（用户指定：
+        // 选中排到第一页，配合焦点不重置，右键从选中项继续）
+        if (userChanged) scrollBarToSelected()
         // 入场同 web animate-fade-up：0.7s 上浮+微缩放+逐卡 30ms 错峰，遮罩筛选切换的
         // 网格重加载跳变（用户反馈硬切「闪一下、页面打架」）；TV 同样要（用户明确要求），
         // 只动 alpha/位移/缩放不清焦点，D-pad 走位不受影响
@@ -649,7 +728,7 @@ class MainActivity : Activity() {
         grid.descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
         grid.isFocusable = false
         folderAdapter.expanded = true
-        if (!folderAdapter.mobile) folderAdapter.notifyItemChanged(folderAdapter.itemCount - 1)
+        folderAdapter.notifyItemChanged(folderAdapter.expandPos)
         // TV：展开后自动聚焦首个 tag（0 是 header），遥控器方向键直接接上（同 web panelRef）。
         // 用 preDraw 保证首帧布局完成后 VH 已存在（post 时机在慢设备上可能早于布局）
         panelRv.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
@@ -669,7 +748,7 @@ class MainActivity : Activity() {
         grid.descendantFocusability = android.view.ViewGroup.FOCUS_BEFORE_DESCENDANTS
         grid.isFocusable = true
         folderAdapter.expanded = false
-        if (!folderAdapter.mobile) folderAdapter.notifyItemChanged(folderAdapter.itemCount - 1)
+        folderAdapter.notifyItemChanged(folderAdapter.expandPos)
         expandBtn.text = "＝"
         expandBtn.isSelected = false
         expandBtn.setTextColor(0xB3FFFFFF.toInt())
@@ -677,8 +756,9 @@ class MainActivity : Activity() {
         // 焦点交还（TV）：在顶部回索引 chip，否则回网格，避免遥控器失焦
         if (tv) {
             if (atTop()) {
+                // 焦点交还第一屏索引 chip（TV 筛选入口）
                 folderBar.post {
-                    folderBar.findViewHolderForAdapterPosition(folderAdapter.itemCount - 1)
+                    folderBar.findViewHolderForAdapterPosition(folderAdapter.expandPos)
                         ?.itemView?.requestFocus()
                 }
             } else {
@@ -709,6 +789,7 @@ class MainActivity : Activity() {
     }
 
     private fun openItem(pos: Int) {
+        if (!Repo.loaded) return // 骨架格点击无效
         val cls = if (mode == "photo") LightboxActivity::class.java else VideoActivity::class.java
         startActivity(Intent(this, cls).putExtra("pos", pos))
     }

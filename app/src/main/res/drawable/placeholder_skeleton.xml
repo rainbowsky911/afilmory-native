@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 加载占位格：静态浅灰块，只占位不表演（用户反馈扫光动画太多太丑；
+     纯黑块也不好看）——比背景 #0E1116 亮一档的平色，无动画无描边。
+     仅初始加载相使用；首张缩略图到达后切回与背景同色占位（免竖缝裂纹） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#1A2028" />
+</shape>

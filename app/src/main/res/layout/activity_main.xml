@@ -52,7 +52,9 @@
         </LinearLayout>
     </FrameLayout>
 
-    <!-- 回顶浮钮（同 web BackToTop：滚过 1.5 屏淡入，右下淡圆 ↑；仅 smooth 滚顶不重置筛选） -->
+    <!-- 回顶浮钮（同 web BackToTop：滚过 1.5 屏淡入，右下淡圆 ↑；仅 smooth 滚顶不重置筛选）。
+         TV 同有（用户新需求）：常态半透「淡淡的箭头」，遥控器可焦点（聚焦全透+金环），
+         隐藏时不可焦点免遥控器踩隐形钮；focusable 由代码随显隐开关 -->
     <TextView
         android:id="@+id/back_top"
         android:layout_width="40dp"
@@ -62,6 +64,8 @@
         android:layout_marginBottom="80dp"
         android:alpha="0"
         android:background="@drawable/back_top_bg"
+        android:focusable="false"
+        android:foreground="@drawable/focus_border_round"
         android:gravity="center"
         android:text="↑"
         android:textColor="#BFFFFFFF"

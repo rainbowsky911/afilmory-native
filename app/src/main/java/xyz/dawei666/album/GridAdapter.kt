@@ -17,6 +17,13 @@ class GridAdapter(private val onClick: (Int) -> Unit) : RecyclerView.Adapter<Gri
     var items: List<Any> = emptyList()
     var spanCount: Int = 4
     var masonry = false // 瀑布流：按 manifest 宽高比定高（StaggeredGridLayoutManager）；否则 4:3 等高
+    // 初始加载相：占位用静态浅灰格（首张缩略图到达前，慢网不再整屏黑；
+    // 无动画——用户反馈扫光表演太多看着累，框子占住位即可）；
+    // 首图到达后切回与背景同色占位（免竖缝裂纹，早前用户反馈）
+    var skeleton = false
+    var onFirstLight: (() -> Unit)? = null
+
+    private fun ph() = if (skeleton) R.drawable.placeholder_skeleton else R.drawable.placeholder_photo
 
     private var rv: RecyclerView? = null
 
@@ -70,24 +77,30 @@ class GridAdapter(private val onClick: (Int) -> Unit) : RecyclerView.Adapter<Gri
         holder.root.layoutParams = RecyclerView.LayoutParams(
             RecyclerView.LayoutParams.MATCH_PARENT, cellH
         )
+        // TV 遥控器可达回顶浮钮：最右列再按右=浮钮（右缘本无导航，链接不抢走位；
+        // 浮钮隐藏时不可焦点，链接自然落空）。几何焦点搜索到不了悬浮层（实证）
+        holder.root.nextFocusRightId =
+            if (position % spanCount == spanCount - 1) R.id.back_top else View.NO_ID
 
         when (item) {
             is Photo -> {
                 holder.badge.visibility = View.GONE
                 holder.thumb.load(Config.gridPhotoSrc(item)) {
-                    placeholder(R.drawable.placeholder_photo)
+                    placeholder(ph())
                     crossfade(true)
+                    listener(onSuccess = { _, _ -> onFirstLight?.invoke() })
                 }
             }
             is Video -> {
                 val cover = Config.gridVideoSrc(item)
                 if (cover != null) {
                     holder.thumb.load(cover) {
-                        placeholder(R.drawable.placeholder_photo)
+                        placeholder(ph())
                         crossfade(true)
+                        listener(onSuccess = { _, _ -> onFirstLight?.invoke() })
                     }
                 } else {
-                    holder.thumb.setImageResource(R.drawable.placeholder_photo)
+                    holder.thumb.setImageResource(ph())
                 }
                 holder.badge.visibility = View.VISIBLE
                 holder.badge.text = if (item.duration > 0) fmtDuration(item.duration) else "视频"

@@ -22,6 +22,9 @@ class JustifiedAdapter(private val onClick: (Int) -> Unit) : RecyclerView.Adapte
     var rows: List<Row> = emptyList()
     var targetHPx: Int = 0
     var gapPx: Int = 0
+    // 同 GridAdapter：初始加载相静态浅灰占位格（无动画），首图到达切回同色占位
+    var skeleton = false
+    var onFirstLight: (() -> Unit)? = null
 
     private var rv: RecyclerView? = null
 
@@ -74,6 +77,9 @@ class JustifiedAdapter(private val onClick: (Int) -> Unit) : RecyclerView.Adapte
             if (i < r.idx.size - 1) lp.marginEnd = gapPx
             cell.layoutParams = lp
             cell.tag = r.idx[i]
+            // 行末卡再按右=回顶浮钮（同 GridAdapter 最右列链接，TV 遥控器可达）
+            cell.nextFocusRightId =
+                if (i == r.idx.size - 1) R.id.back_top else View.NO_ID
             cell.setOnFocusChangeListener { view, hasFocus ->
                 val s = if (hasFocus) 1.06f else 1f
                 view.animate().scaleX(s).scaleY(s).setDuration(120).start()
@@ -81,8 +87,9 @@ class JustifiedAdapter(private val onClick: (Int) -> Unit) : RecyclerView.Adapte
             cell.setOnClickListener { onClick(it.tag as Int) }
             val thumb = cell.findViewById<ImageView>(R.id.thumb)
             thumb.load(Config.gridPhotoSrc(ph)) {
-                placeholder(R.drawable.placeholder_photo)
+                placeholder(if (skeleton) R.drawable.placeholder_skeleton else R.drawable.placeholder_photo)
                 crossfade(true)
+                listener(onSuccess = { _, _ -> onFirstLight?.invoke() })
             }
             cell.findViewById<TextView>(R.id.badge).visibility = View.GONE
             holder.row.addView(cell)

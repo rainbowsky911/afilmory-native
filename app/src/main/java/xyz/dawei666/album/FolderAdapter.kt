@@ -11,16 +11,30 @@ import androidx.recyclerview.widget.RecyclerView
 
 // 文件夹 chip 栏：「全部」+ 各 folder（emoji 图标 + 数量）。
 // 排序/图标口径与 web buildPhotoTags 完全一致（Repo.sortTags / Tags）。
-// 手机形态同 web TagBar coarse 分支：圆胶囊（选中白底黑字）+ 右缘常驻展开钮（在 MainActivity），
-// 故末位「☰ 索引」chip 仅 TV 保留；TV 形态样式/口径完全不变。
+// 手机形态同 web TagBar coarse 分支：圆胶囊（选中白底黑字）+ 右缘常驻展开钮（在 MainActivity）。
+// TV：「☰ 索引」chip 插在第一屏第 5 个 tag 后（expandPos）——曾放末位（要横滑到最后，
+// 用户反馈）、曾改固定右缘浮钮（与 chip 右缘重叠，D-pad 几何焦点搜索不可达，用户反馈
+// 选中不了）；行内第一屏位置遥控器右几下即达
 class FolderAdapter(private val onClick: (String?) -> Unit, private val onExpand: () -> Unit) :
     RecyclerView.Adapter<FolderAdapter.VH>() {
 
     var tags: List<TagItem> = emptyList()
     var total: Int = 0
     var selected: String? = null   // null = 全部
-    var expanded = false           // 索引面板开合（TV 末位 chip 文案联动）
+    var expanded = false           // 索引面板开合（TV 索引 chip 文案联动）
     var mobile = false
+
+    // TV 索引 chip 行内位置：第一屏第 5 个 tag 后；tag 不足 5 个时落末位
+    val expandPos: Int get() = if (mobile) -1 else minOf(6, tags.size + 1)
+
+    // 选中 key 的 adapter 位置（计入 TV 索引 chip 插位）；不存在 -1
+    fun posOf(key: String?): Int {
+        if (key == null) return 0
+        val i = tags.indexOfFirst { it.key == key }
+        if (i < 0) return -1
+        val p = i + 1
+        return if (!mobile && p >= expandPos) p + 1 else p
+    }
 
     class VH(val text: TextView) : RecyclerView.ViewHolder(text)
 
@@ -32,8 +46,8 @@ class FolderAdapter(private val onClick: (String?) -> Unit, private val onExpand
         if (mobile) (v.layoutParams as RecyclerView.LayoutParams).bottomMargin = 0
         v.setOnClickListener {
             val pos = it.tag as? Int ?: return@setOnClickListener
-            if (!mobile && pos == itemCount - 1) onExpand()
-            else onClick(if (pos == 0) null else tags[pos - 1].key)
+            if (pos == expandPos) onExpand()
+            else onClick(if (pos == 0) null else tags[if (!mobile && pos > expandPos) pos - 2 else pos - 1].key)
         }
         return VH(v)
     }
@@ -48,12 +62,12 @@ class FolderAdapter(private val onClick: (String?) -> Unit, private val onExpand
                     if (mobile) pillLabel("全部", total, selected == null) else "🖼️ 全部 ($total)"
                 holder.text.isSelected = selected == null
             }
-            !mobile && position == itemCount - 1 -> {
+            position == expandPos -> {
                 holder.text.text = if (expanded) "× 收起" else "☰ 索引"
                 holder.text.isSelected = false
             }
             else -> {
-                val t = tags[position - 1]
+                val t = tags[if (!mobile && position > expandPos) position - 2 else position - 1]
                 holder.text.text =
                     if (mobile) pillLabel(t.name, t.count, selected == t.key) else "${t.name} (${t.count})"
                 holder.text.isSelected = selected == t.key

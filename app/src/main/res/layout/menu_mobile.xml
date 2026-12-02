@@ -30,22 +30,9 @@
         android:layout_marginBottom="4dp"
         android:background="#0DFFFFFF" />
 
+    <!-- 模式单行开关：只列「去向」（同顶栏 mode_btn 语义），选中打点冗余 -->
     <TextView
-        android:id="@+id/menu_photo"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@drawable/menu_item_bg"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:paddingTop="10dp"
-        android:paddingBottom="10dp"
-        android:singleLine="true"
-        android:text="📸 照片"
-        android:textColor="#BFFFFFFF"
-        android:textSize="14sp" />
-
-    <TextView
-        android:id="@+id/menu_video"
+        android:id="@+id/menu_mode"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/menu_item_bg"

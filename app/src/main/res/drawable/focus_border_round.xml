@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 回顶圆钮焦点描边 selector（手机不焦点态恒透明，无副作用） -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:drawable="@drawable/focus_ring_round" />
+    <item android:drawable="@android:color/transparent" />
+</selector>
