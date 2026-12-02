@@ -1,5 +1,9 @@
 package xyz.dawei666.album
 
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.TextView
@@ -7,43 +11,65 @@ import androidx.recyclerview.widget.RecyclerView
 
 // 文件夹 chip 栏：「全部」+ 各 folder（emoji 图标 + 数量）。
 // 排序/图标口径与 web buildPhotoTags 完全一致（Repo.sortTags / Tags）。
+// 手机形态同 web TagBar coarse 分支：圆胶囊（选中白底黑字）+ 右缘常驻展开钮（在 MainActivity），
+// 故末位「☰ 索引」chip 仅 TV 保留；TV 形态样式/口径完全不变。
 class FolderAdapter(private val onClick: (String?) -> Unit, private val onExpand: () -> Unit) :
     RecyclerView.Adapter<FolderAdapter.VH>() {
 
     var tags: List<TagItem> = emptyList()
     var total: Int = 0
     var selected: String? = null   // null = 全部
-    var expanded = false           // 索引面板开合（末位 chip 文案联动）
+    var expanded = false           // 索引面板开合（TV 末位 chip 文案联动）
+    var mobile = false
 
     class VH(val text: TextView) : RecyclerView.ViewHolder(text)
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
-        val v = LayoutInflater.from(parent.context).inflate(R.layout.item_folder, parent, false) as TextView
+        val layout = if (mobile) R.layout.item_pill else R.layout.item_folder
+        val v = LayoutInflater.from(parent.context).inflate(layout, parent, false) as TextView
         v.setOnClickListener {
             val pos = it.tag as? Int ?: return@setOnClickListener
-            if (pos == itemCount - 1) onExpand() else onClick(if (pos == 0) null else tags[pos - 1].key)
+            if (!mobile && pos == itemCount - 1) onExpand()
+            else onClick(if (pos == 0) null else tags[pos - 1].key)
         }
         return VH(v)
     }
 
-    override fun getItemCount() = tags.size + 2 // 全部 + tags + 索引展开 chip（同 web 右缘展开按钮）
+    override fun getItemCount() = tags.size + 1 + if (mobile) 0 else 1 // 全部 + tags + (TV 索引 chip)
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         holder.text.tag = position
         when {
             position == 0 -> {
-                holder.text.text = "🖼️ 全部 ($total)"
+                holder.text.text =
+                    if (mobile) pillLabel("全部", total, selected == null) else "🖼️ 全部 ($total)"
                 holder.text.isSelected = selected == null
             }
-            position == itemCount - 1 -> {
+            !mobile && position == itemCount - 1 -> {
                 holder.text.text = if (expanded) "× 收起" else "☰ 索引"
                 holder.text.isSelected = false
             }
             else -> {
                 val t = tags[position - 1]
-                holder.text.text = "${t.name} (${t.count})"
+                holder.text.text =
+                    if (mobile) pillLabel(t.name, t.count, selected == t.key) else "${t.name} (${t.count})"
                 holder.text.isSelected = selected == t.key
             }
         }
+    }
+
+    // 同 web TagPill：名字正常 + 计数缩小淡化（选中时计数黑/45）
+    private fun pillLabel(name: String, count: Int, active: Boolean): CharSequence {
+        val s = SpannableStringBuilder(name)
+        if (count > 0) {
+            val start = s.length
+            s.append(" ").append(count.toString())
+            s.setSpan(RelativeSizeSpan(0.85f), start, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            s.setSpan(
+                ForegroundColorSpan(if (active) 0x73000000 else 0x4DFFFFFF),
+                start, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+        return s
     }
 }

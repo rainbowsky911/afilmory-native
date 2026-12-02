@@ -7,4 +7,17 @@
     <color name="text_dim">#9AA0A6</color>
     <color name="chip_selected">#3A2F14</color>
     <color name="overlay">#B3000000</color>
+    <!-- 上传页浅色纸感（同 web UploadPage stone/paper 色板） -->
+    <color name="paper_bg">#F1E9D9</color>
+    <color name="paper_head">#F4EEE3</color>
+    <color name="paper_line">#99D6D3D1</color>
+    <color name="ink">#292524</color>
+    <color name="ink_mid">#57534E</color>
+    <color name="ink_dim">#78716C</color>
+    <color name="ink_faint">#A8A29E</color>
+    <color name="cream">#F4EEE3</color>
+    <color name="stone_btn">#1C1917</color>
+    <color name="ok_green">#047857</color>
+    <color name="err_red">#B91C1C</color>
+    <color name="warn_amber">#B45309</color>
 </resources>

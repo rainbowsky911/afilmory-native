@@ -12,6 +12,7 @@ data class Photo(
     val lastModified: String,
     val width: Int,
     val height: Int,
+    val size: Long,
     val thumbnailKey: String?,
     val previewKey: String?,
     val hidden: Boolean

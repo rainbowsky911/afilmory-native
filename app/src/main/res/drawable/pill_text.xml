@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 胶囊文字色（同 web TagPill）：选中黑 / 聚焦近白 / 默认 white/60 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true" android:color="#CC000000" />
+    <item android:state_focused="true" android:color="#E6FFFFFF" />
+    <item android:color="#99FFFFFF" />
+</selector>

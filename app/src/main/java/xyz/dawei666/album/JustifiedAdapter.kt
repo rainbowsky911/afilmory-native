@@ -22,6 +22,7 @@ class JustifiedAdapter(private val onClick: (Int) -> Unit) : RecyclerView.Adapte
     var rows: List<Row> = emptyList()
     var targetHPx: Int = 0
     var gapPx: Int = 0
+    var mobile = false // 手机卡圆角（同 web rounded-lg）
     private var rv: RecyclerView? = null
 
     class VH(val row: LinearLayout) : RecyclerView.ViewHolder(row)
@@ -60,6 +61,7 @@ class JustifiedAdapter(private val onClick: (Int) -> Unit) : RecyclerView.Adapte
             val ph = photos[r.idx[i]]
             val w = (h * r.aspects[i]).toInt()
             val cell = inflater.inflate(R.layout.item_grid, holder.row, false) as FrameLayout
+            if (mobile) cell.roundedCorners(8 * ctx.resources.displayMetrics.density)
             val lp = LinearLayout.LayoutParams(w, h.toInt())
             if (i < r.idx.size - 1) lp.marginEnd = gapPx
             cell.layoutParams = lp

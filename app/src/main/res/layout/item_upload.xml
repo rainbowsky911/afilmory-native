@@ -1,18 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 上传队列项：缩略图 + 文件名/大小 + 状态/进度；失败项点按=单张重试（同 web） -->
+<!-- 上传队列项（同 web：圆角白卡 + 44dp 圆角缩略图 + 名字/状态行 + 细进度条 + × 移除） -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:layout_marginBottom="6dp"
+    android:background="@drawable/up_queue_bg"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingTop="6dp"
-    android:paddingBottom="6dp">
+    android:padding="10dp">
 
     <ImageView
         android:id="@+id/up_thumb"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:background="@color/surface"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:background="#99E7E5E4"
         android:scaleType="centerCrop" />
 
     <LinearLayout
@@ -22,29 +23,75 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/up_name"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:singleLine="true"
-            android:textColor="@color/text_primary"
-            android:textSize="14sp" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/up_status"
+            <TextView
+                android:id="@+id/up_name"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:singleLine="true"
+                android:textColor="@color/ink"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/up_state"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:textColor="@color/ink_faint"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:singleLine="true"
-            android:textColor="@color/text_dim"
-            android:textSize="12sp" />
+            android:layout_marginTop="2dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/up_size"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/ink_faint"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/up_err"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:textColor="@color/err_red"
+                android:textSize="11sp"
+                android:visibility="gone" />
+        </LinearLayout>
 
         <ProgressBar
             android:id="@+id/up_prog"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="4dp"
-            android:layout_marginTop="3dp"
+            android:layout_height="3dp"
+            android:layout_marginTop="4dp"
             android:max="100"
+            android:progressBackgroundTint="@color/paper_line"
+            android:progressTint="@color/ink_mid"
             android:visibility="gone" />
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/up_remove"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:padding="6dp"
+        android:text="×"
+        android:textColor="@color/ink_faint"
+        android:textSize="16sp"
+        android:visibility="gone" />
 </LinearLayout>

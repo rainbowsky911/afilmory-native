@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 回顶浮钮底（同 web bg-white/10 + backdrop-blur 的观感近似：
+     亮照片上白/10 看不见，用淡黑底+白描边保证可辨识，仍保持「淡淡的」） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="999dp" />
+    <solid android:color="#40000000" />
+    <stroke android:width="1dp" android:color="#1AFFFFFF" />
+</shape>

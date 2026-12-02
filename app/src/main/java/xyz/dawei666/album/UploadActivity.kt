@@ -8,18 +8,16 @@ import android.graphics.Matrix
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.ArrayAdapter
-import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.Spinner
 import android.widget.TextView
 import androidx.exifinterface.media.ExifInterface
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -86,11 +84,24 @@ class UploadActivity : Activity() {
     private lateinit var mainGroup: LinearLayout
     private lateinit var tokenEdit: EditText
     private lateinit var authErr: TextView
-    private lateinit var folderSpin: Spinner
+    private lateinit var foldersRv: RecyclerView
     private lateinit var newFolderEdit: EditText
-    private lateinit var summary: TextView
-    private lateinit var startBtn: Button
+    private lateinit var barView: View
+    private lateinit var overallRow: View
+    private lateinit var overallText: TextView
+    private lateinit var overallPct: TextView
+    private lateinit var overallProg: ProgressBar
+    private lateinit var againBtn: TextView
+    private lateinit var startBtn: TextView
+    private lateinit var manageToggle: TextView
+    private lateinit var manageGrid: RecyclerView
     private val adapter = QueueAdapter()
+    private val pickAdapter = FolderPickAdapter()
+    private val manageAdapter = ManageAdapter()
+    private var managePhotos: List<Photo> = emptyList()
+    private var manageOpen = false
+    private var pickFolder: String? = null
+    private var pickNew = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -103,28 +114,49 @@ class UploadActivity : Activity() {
         mainGroup = findViewById(R.id.main_group)
         tokenEdit = findViewById(R.id.up_token)
         authErr = findViewById(R.id.up_auth_err)
-        folderSpin = findViewById(R.id.up_folder)
+        foldersRv = findViewById(R.id.up_folders)
         newFolderEdit = findViewById(R.id.up_new_folder)
-        summary = findViewById(R.id.up_summary)
+        barView = findViewById(R.id.up_bar)
+        overallRow = findViewById(R.id.up_overall_row)
+        overallText = findViewById(R.id.up_overall)
+        overallPct = findViewById(R.id.up_overall_pct)
+        overallProg = findViewById(R.id.up_overall_prog)
+        againBtn = findViewById(R.id.up_again)
         startBtn = findViewById(R.id.up_start)
+        findViewById<View>(R.id.up_back).setOnClickListener { finish() }
         findViewById<View>(R.id.up_verify).setOnClickListener { verify() }
-        findViewById<View>(R.id.up_pick).setOnClickListener { pick() }
-        startBtn.setOnClickListener { start() }
-        findViewById<View>(R.id.up_retry).setOnClickListener {
-            synchronized(items) {
-                items.filter { it.status == "error" }.forEach {
-                    it.status = "pending"; it.progress = 0; it.error = null; it.attempt = 0
-                }
-            }
-            start()
-        }
+        findViewById<View>(R.id.up_drop).setOnClickListener { pick() }
+        findViewById<View>(R.id.up_lock).setOnClickListener { backToGate("") }
         findViewById<View>(R.id.up_clear).setOnClickListener {
             if (!running) synchronized(items) { items.clear() }
             refresh()
         }
+        againBtn.setOnClickListener {
+            synchronized(items) { items.clear() }
+            refresh()
+        }
+        // 底条单一主行动钮（同 web）：开始/继续/重试失败/回首页 随队列态切换
+        startBtn.setOnClickListener {
+            val done = items.count { it.status == "done" }
+            if (!running && items.isNotEmpty() && done == items.size) finish()
+            else if (items.any { it.status == "pending" }) start()
+            else retryFailed()
+        }
+        foldersRv.layoutManager = com.google.android.flexbox.FlexboxLayoutManager(this)
+        foldersRv.adapter = pickAdapter
         val rv = findViewById<RecyclerView>(R.id.up_queue)
         rv.layoutManager = LinearLayoutManager(this)
         rv.adapter = adapter
+        manageToggle = findViewById(R.id.manage_toggle)
+        manageGrid = findViewById(R.id.manage_grid)
+        manageGrid.layoutManager = androidx.recyclerview.widget.GridLayoutManager(this, 3)
+        manageGrid.adapter = manageAdapter
+        manageToggle.setOnClickListener {
+            if (managePhotos.isNotEmpty()) {
+                manageOpen = !manageOpen
+                updateManage()
+            }
+        }
 
         val prefs = getSharedPreferences("upload_auth", MODE_PRIVATE)
         val exp = prefs.getLong("exp", 0)
@@ -175,10 +207,112 @@ class UploadActivity : Activity() {
         mainGroup.visibility = View.VISIBLE
         val folders = Repo.sortTags(Repo.indexFolders.map { TagItem(it.key, it.key, it.count) })
             .map { it.key }.ifEmpty { listOf("其他") }
-        folderSpin.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, folders).apply {
-            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        }
+        pickFolder = folders.firstOrNull()
+        pickNew = false
+        pickAdapter.folders = folders
+        pickAdapter.notifyDataSetChanged()
         refresh()
+        loadManage()
+    }
+
+    // 管理列表（同 web）：manifest 里 lastModified 落在本地今天的才进列表，倒序；
+    // 展示过滤只是第一道，真正强制在 Worker 侧（对象上传时间判定 + 频率兜底）
+    private fun loadManage() {
+        scope.launch {
+            val src = if (Repo.loaded) Repo.photos
+            else try {
+                Api.parsePhotos(Api.getString(Config.PHOTOS_MANIFEST_URL))
+            } catch (e: Exception) {
+                emptyList()
+            }
+            managePhotos = src.filter { isTodayIso(it.lastModified) }
+                .sortedByDescending { it.lastModified }
+            updateManage()
+        }
+    }
+
+    private fun updateManage() {
+        manageToggle.text = when {
+            managePhotos.isEmpty() -> "管理今天上传的照片（今天还没有上传）"
+            manageOpen -> "▾ 管理今天上传的照片（${managePhotos.size}）"
+            else -> "▸ 管理今天上传的照片（${managePhotos.size}）"
+        }
+        manageGrid.visibility =
+            if (manageOpen && managePhotos.isNotEmpty()) View.VISIBLE else View.GONE
+        manageAdapter.notifyDataSetChanged()
+    }
+
+    // 删除确认弹窗（同 web：输入 delete 才点亮确认钮；失败信息留在弹窗内）
+    private fun openConfirm(p: Photo) {
+        val view = LayoutInflater.from(this).inflate(R.layout.dialog_delete, null)
+        val dlg = android.app.Dialog(this)
+        dlg.setContentView(view)
+        dlg.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0))
+        dlg.window?.setDimAmount(0.4f) // 同 web stone-900/40 scrim
+        dlg.setCanceledOnTouchOutside(true)
+        val input = view.findViewById<EditText>(R.id.del_input)
+        val err = view.findViewById<TextView>(R.id.del_err)
+        val ok = view.findViewById<TextView>(R.id.del_ok)
+        input.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                ok.isEnabled = s?.toString() == "delete"
+            }
+        })
+        view.findViewById<View>(R.id.del_cancel).setOnClickListener { dlg.dismiss() }
+        ok.setOnClickListener {
+            ok.isEnabled = false
+            scope.launch {
+                try {
+                    // tzOffset：本地时区偏移分钟（东为正），Worker 据此按「本地当天」判定可删范围
+                    val body = JSONObject()
+                        .put("s3Key", p.s3Key)
+                        .put("tzOffset", TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000)
+                    val (code, txt) = withContext(Dispatchers.IO) {
+                        http.newCall(
+                            Request.Builder().url(Config.DELETE_API)
+                                .header("X-Upload-Token", token)
+                                .post(body.toString().toRequestBody("application/json".toMediaType()))
+                                .build()
+                        ).execute().use { r -> r.code to (r.body?.string() ?: "") }
+                    }
+                    if (code == 401) {
+                        dlg.dismiss()
+                        backToGate("口令已失效，请重新输入")
+                        return@launch
+                    }
+                    val data = JSONObject(txt)
+                    if (code !in 200..299 || !data.optBoolean("ok")) {
+                        throw IllegalStateException(data.optString("error").ifEmpty { "HTTP $code" })
+                    }
+                    managePhotos = managePhotos.filter { it.s3Key != p.s3Key }
+                    Repo.dirty = true
+                    Repo.invalidateCache()
+                    dlg.dismiss()
+                    updateManage()
+                } catch (e: Exception) {
+                    err.text = "删除失败：${e.message}"
+                    err.visibility = View.VISIBLE
+                    ok.isEnabled = true
+                }
+            }
+        }
+        dlg.show()
+    }
+
+    // 批次归属文件夹（同 web：新建优先，否则选中胶囊）
+    private fun targetFolder(): String =
+        if (pickNew) newFolderEdit.text.toString().trim().ifEmpty { "其他" }
+        else pickFolder ?: "其他"
+
+    private fun retryFailed() {
+        synchronized(items) {
+            items.filter { it.status == "error" }.forEach {
+                it.status = "pending"; it.progress = 0; it.error = null; it.attempt = 0
+            }
+        }
+        start()
     }
 
     private fun backToGate(msg: String) {
@@ -187,16 +321,28 @@ class UploadActivity : Activity() {
         mainGroup.visibility = View.GONE
         gateGroup.visibility = View.VISIBLE
         authErr.text = msg
-        authErr.visibility = View.VISIBLE
+        authErr.visibility = if (msg.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    // ── 选图（SAF 多选，无需存储权限）──
+    // ── 选图（系统照片选择器优先：直接进相册大图网格多选；老系统兜底 SAF，均无需存储权限）──
     @Suppress("DEPRECATION")
     private fun pick() {
-        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "image/*"
-            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        // Photo Picker：Android 13+ 原生、11/12 经 R 扩展 2 回移（官方可用性口径）。
+        // 此前 ACTION_OPEN_DOCUMENT 落文件管理器文件夹视图、缩略图小到看不清（用户反馈）。
+        val pickerOk = Build.VERSION.SDK_INT >= 33 ||
+            (Build.VERSION.SDK_INT >= 30 &&
+                android.os.ext.SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R) >= 2)
+        val i = if (pickerOk) {
+            Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                type = "image/*"
+                putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, MediaStore.getPickImagesMaxLimit())
+            }
+        } else {
+            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            }
         }
         startActivityForResult(i, REQ_PICK)
     }
@@ -240,8 +386,7 @@ class UploadActivity : Activity() {
         doneThisBatch = 0
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // 批次开始快照文件夹（运行中切换选择不影响本批归属，同 web）
-        val folder = newFolderEdit.text.toString().trim()
-            .ifEmpty { folderSpin.selectedItem as? String ?: "其他" }
+        val folder = targetFolder()
         refresh()
         scope.launch(Dispatchers.IO) {
             var fatal: String? = null
@@ -274,6 +419,7 @@ class UploadActivity : Activity() {
                 } else if (doneThisBatch > 0) {
                     Repo.dirty = true
                     Repo.invalidateCache()
+                    loadManage() // 本批上传进「今天」列表（同 web 上传后管理列表可见）
                 }
                 refresh()
             }
@@ -444,8 +590,45 @@ class UploadActivity : Activity() {
         adapter.notifyDataSetChanged()
         val done = items.count { it.status == "done" }
         val err = items.count { it.status == "error" }
-        summary.text = "${items.size} 张 · 完成 $done · 失败 $err" + if (running) " · 上传中…" else ""
-        startBtn.isEnabled = !running
+        val pending = items.count { it.status == "pending" }
+        val allDone = items.isNotEmpty() && done == items.size && !running
+        barView.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
+        againBtn.visibility = if (allDone) View.VISIBLE else View.GONE
+        when {
+            allDone -> {
+                startBtn.text = "回首页看看 →"
+                startBtn.isEnabled = true
+                overallRow.visibility = View.GONE
+                overallProg.visibility = View.GONE
+            }
+            running -> {
+                startBtn.text = "上传中 $done/${items.size}…"
+                startBtn.isEnabled = false
+                // 总进度（同 web：已完成字节 + 当前张进度）/ 总字节
+                val total = items.sumOf { it.size }
+                val sent = items.sumOf {
+                    if (it.status == "done") it.size
+                    else if (it.status == "uploading") it.size * it.progress / 100 else 0L
+                }
+                val pct = if (total > 0) (sent * 100 / total).toInt().coerceIn(0, 100) else 0
+                overallRow.visibility = View.VISIBLE
+                overallProg.visibility = View.VISIBLE
+                overallText.text = "总进度 $done/${items.size} 张 · ${formatSize(sent)}/${formatSize(total)}"
+                overallPct.text = "$pct%"
+                overallProg.progress = pct
+            }
+            else -> {
+                overallRow.visibility = View.GONE
+                overallProg.visibility = View.GONE
+                startBtn.isEnabled = true
+                startBtn.text = when {
+                    pending > 0 ->
+                        "${if (err > 0) "继续" else "开始"}上传（$pending 张 → ${targetFolder()}）"
+                    err > 0 -> "重试失败项（$err 张）"
+                    else -> "开始上传"
+                }
+            }
+        }
     }
 
     private fun isoNow() = isoUtc(Date())
@@ -464,35 +647,139 @@ class UploadActivity : Activity() {
         inner class VH(v: View) : RecyclerView.ViewHolder(v) {
             val thumb: ImageView = v.findViewById(R.id.up_thumb)
             val name: TextView = v.findViewById(R.id.up_name)
-            val status: TextView = v.findViewById(R.id.up_status)
+            val state: TextView = v.findViewById(R.id.up_state)
+            val size: TextView = v.findViewById(R.id.up_size)
+            val err: TextView = v.findViewById(R.id.up_err)
             val prog: ProgressBar = v.findViewById(R.id.up_prog)
+            val remove: TextView = v.findViewById(R.id.up_remove)
         }
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
-            VH(LayoutInflater.from(parent.context).inflate(R.layout.item_upload, parent, false))
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+            val v = LayoutInflater.from(parent.context).inflate(R.layout.item_upload, parent, false)
+            // 缩略图圆角（同 web rounded-md）
+            v.findViewById<ImageView>(R.id.up_thumb)
+                .roundedCorners(6 * parent.context.resources.displayMetrics.density)
+            return VH(v)
+        }
 
         override fun getItemCount() = items.size
 
         override fun onBindViewHolder(holder: VH, position: Int) {
             val item = items[position]
             holder.thumb.load(item.uri) { crossfade(false) }
-            holder.name.text = "${item.name}  ·  ${formatSize(item.size)}"
-            holder.status.text = when (item.status) {
+            holder.name.text = item.name
+            holder.size.text = formatSize(item.size)
+            // 状态右对齐小字（同 web）：等待/处理中/百分比/✓ 完成/↻ 重试
+            holder.state.text = when (item.status) {
                 "pending" -> "等待"
-                "processing" -> "处理中（生成缩略图/预览图）"
-                "uploading" -> "上传中 ${item.progress}%" + if (item.attempt > 0) " · 重试 ${item.attempt}" else ""
-                "done" -> "完成"
-                else -> "失败：${item.error ?: ""}（点按重试）"
+                "processing" -> "处理中"
+                "uploading" ->
+                    (if (item.attempt > 0) "重试${item.attempt}/$MAX_RETRY · " else "") + "${item.progress}%"
+                "done" -> "✓ 完成"
+                else -> "↻ 重试"
             }
+            holder.state.setTextColor(
+                when (item.status) {
+                    "done" -> getColor(R.color.ok_green)
+                    "error" -> getColor(R.color.err_red)
+                    "uploading" -> getColor(R.color.ink_mid)
+                    else -> getColor(R.color.ink_faint)
+                }
+            )
+            holder.err.visibility = if (item.status == "error" && item.error != null) View.VISIBLE else View.GONE
+            holder.err.text = item.error ?: ""
             holder.prog.visibility = if (item.status == "uploading") View.VISIBLE else View.GONE
             holder.prog.progress = item.progress
+            holder.remove.visibility =
+                if (!running && item.status != "done") View.VISIBLE else View.GONE
+            holder.remove.setOnClickListener {
+                synchronized(items) { items.remove(item) }
+                refresh()
+            }
             // 失败项点按=单张重试（同 web retryOne）；lambda 隐式 it 是 View，故用显式 item
             holder.itemView.setOnClickListener {
-                if (item.status == "error") {
+                if (item.status == "error" && !running) {
                     item.status = "pending"; item.progress = 0; item.error = null; item.attempt = 0
                     start()
                 }
             }
+        }
+    }
+
+    // 文件夹胶囊流（同 web flex-wrap pills + ＋新建；选中深色底 cream 字）
+    private inner class FolderPickAdapter : RecyclerView.Adapter<FolderPickAdapter.VH>() {
+        var folders: List<String> = emptyList()
+
+        inner class VH(val text: TextView) : RecyclerView.ViewHolder(text)
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+            val v = LayoutInflater.from(parent.context).inflate(R.layout.item_pill, parent, false) as TextView
+            // 浅色页胶囊：换上传页色板（深色页的 pill_bg 不适用）
+            v.setBackgroundResource(R.drawable.up_pill_bg)
+            val fm = com.google.android.flexbox.FlexboxLayoutManager.LayoutParams(
+                com.google.android.flexbox.FlexboxLayoutManager.LayoutParams.WRAP_CONTENT,
+                dp(this@UploadActivity, 32)
+            )
+            fm.marginEnd = dp(this@UploadActivity, 8)
+            fm.bottomMargin = dp(this@UploadActivity, 8)
+            v.layoutParams = fm
+            v.setOnClickListener {
+                val pos = it.tag as? Int ?: return@setOnClickListener
+                if (pos == folders.size) {
+                    pickNew = true
+                    newFolderEdit.visibility = View.VISIBLE
+                    newFolderEdit.requestFocus()
+                } else {
+                    pickNew = false
+                    pickFolder = folders[pos]
+                    newFolderEdit.visibility = View.GONE
+                }
+                notifyDataSetChanged()
+                refresh()
+            }
+            return VH(v)
+        }
+
+        override fun getItemCount() = folders.size + 1 // + ＋新建
+
+        override fun onBindViewHolder(holder: VH, position: Int) {
+            holder.text.tag = position
+            if (position == folders.size) {
+                holder.text.text = "＋ 新建"
+                holder.text.isSelected = pickNew
+            } else {
+                holder.text.text = folders[position]
+                holder.text.isSelected = !pickNew && pickFolder == folders[position]
+            }
+            holder.text.setTextColor(
+                if (holder.text.isSelected) getColor(R.color.cream) else getColor(R.color.ink_mid)
+            )
+        }
+    }
+
+    // 管理网格（同 web 3 列方卡）：缩略图 + 底部渐变标题/大小 + 右上 × 开删除确认
+    private inner class ManageAdapter : RecyclerView.Adapter<ManageAdapter.VH>() {
+        inner class VH(v: View) : RecyclerView.ViewHolder(v) {
+            val thumb: ImageView = v.findViewById(R.id.manage_thumb)
+            val title: TextView = v.findViewById(R.id.manage_title)
+            val size: TextView = v.findViewById(R.id.manage_size)
+            val del: TextView = v.findViewById(R.id.manage_del)
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+            val v = LayoutInflater.from(parent.context).inflate(R.layout.item_manage, parent, false)
+            v.roundedCorners(8 * parent.context.resources.displayMetrics.density)
+            return VH(v)
+        }
+
+        override fun getItemCount() = managePhotos.size
+
+        override fun onBindViewHolder(holder: VH, position: Int) {
+            val p = managePhotos[position]
+            holder.thumb.load(Config.photoUrl(p.thumbnailKey ?: p.previewKey ?: p.s3Key)) { crossfade(false) }
+            holder.title.text = p.title.ifEmpty { p.s3Key }
+            holder.size.text = formatSize(p.size)
+            holder.del.setOnClickListener { openConfirm(p) }
         }
     }
 

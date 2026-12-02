@@ -12,6 +12,8 @@ object Config {
     // 上传 Worker（同 web config.ts；口令运行时输入，不进包不进仓库）
     const val UPLOAD_API = "https://upload.dawei666.xyz/upload"
     const val VERIFY_API = "https://upload.dawei666.xyz/verify"
+    // 删除端点（同 web config.ts）：仅当天可删 + 频率兜底在 Worker 侧；body {s3Key, tzOffset}
+    const val DELETE_API = "https://upload.dawei666.xyz/delete"
 
     val PHOTOS_MANIFEST_URL = "$PHOTO_CDN/$PREFIX/manifest.json"
     val PHOTO_INDEX_URL = "$PHOTO_CDN/$PREFIX/photo-index.json"

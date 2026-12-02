@@ -1,114 +1,160 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 主屏头部（顶栏 + 文件夹 chip 栏）：作为网格 RecyclerView 的 header item 随内容滚动——
-     同 web TV 口径：顶栏非 sticky，下滑滚出视口、回顶自然回来；顶部 idle 30 秒才隐藏 -->
+     同 web TV 口径：顶栏非 sticky，下滑滚出视口、回顶自然回来；顶部 idle 30 秒才隐藏。
+     手机形态同 web AppHeader/TagBar：字标 + 计数 + 右缘 ⋯ 圆钮（菜单收拢上传/模式/布局）；
+     tag 栏右缘常驻展开圆钮 + 渐隐（不必滑到末位才能开索引）；TV 保留原 chip 组 + 末位索引 chip。 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <!-- 顶栏：标题 + 照片/视频切换 + 计数（TV 顶部 30 秒无操作自动隐藏） -->
+    <!-- 顶栏：字标 + 计数 + （TV chip 组 | 手机 ⋯ 圆钮） -->
     <LinearLayout
         android:id="@+id/top_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="14dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="serif"
+            android:letterSpacing="0.18"
             android:text="@string/app_name"
             android:textColor="@color/text_primary"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+            android:textSize="20sp" />
+
+        <TextView
+            android:id="@+id/count_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:textColor="#59FFFFFF"
+            android:textSize="12sp" />
 
         <Space
             android:layout_width="0dp"
             android:layout_height="1dp"
             android:layout_weight="1" />
 
-        <TextView
-            android:id="@+id/mode_photo"
+        <!-- TV：照片/视频/布局 chip 组（遥控器直达，口径不变） -->
+        <LinearLayout
+            android:id="@+id/tv_actions"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/chip_bg"
-            android:focusable="true"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:paddingTop="7dp"
-            android:paddingBottom="7dp"
-            android:singleLine="true"
-            android:text="@string/mode_photo"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp" />
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/mode_video"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/chip_bg"
-            android:focusable="true"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:paddingTop="7dp"
-            android:paddingBottom="7dp"
-            android:singleLine="true"
-            android:text="@string/mode_video"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp" />
+            <TextView
+                android:id="@+id/mode_photo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/chip_bg"
+                android:focusable="true"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingTop="7dp"
+                android:paddingBottom="7dp"
+                android:singleLine="true"
+                android:text="@string/mode_photo"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
 
-        <!-- 布局二元翻转（同 web AppHeader：瀑布流↔照片墙；仅照片模式可见） -->
-        <TextView
-            android:id="@+id/layout_btn"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/chip_bg"
-            android:focusable="true"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:paddingTop="7dp"
-            android:paddingBottom="7dp"
-            android:singleLine="true"
-            android:text="▦ 瀑布流"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp" />
+            <TextView
+                android:id="@+id/mode_video"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/chip_bg"
+                android:focusable="true"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingTop="7dp"
+                android:paddingBottom="7dp"
+                android:singleLine="true"
+                android:text="@string/mode_video"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
 
-        <!-- 上传入口：仅手机形态可见（TV 不需要上传，运行时 GONE） -->
-        <TextView
-            android:id="@+id/upload_btn"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/chip_bg"
-            android:focusable="true"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:paddingTop="7dp"
-            android:paddingBottom="7dp"
-            android:singleLine="true"
-            android:text="⬆ 上传"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp" />
+            <!-- 布局二元翻转（同 web AppHeader：瀑布流↔照片墙；仅照片模式可见） -->
+            <TextView
+                android:id="@+id/layout_btn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/chip_bg"
+                android:focusable="true"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingTop="7dp"
+                android:paddingBottom="7dp"
+                android:singleLine="true"
+                android:text="▦ 瀑布流"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+        </LinearLayout>
 
+        <!-- 手机：⋯ 圆钮（同 web kebab overflow），菜单收拢上传/照片/视频/布局 -->
         <TextView
-            android:id="@+id/count_text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
-            android:textColor="@color/text_dim"
-            android:textSize="14sp" />
+            android:id="@+id/menu_btn"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/icon_btn_bg"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="⋯"
+            android:textColor="#B3FFFFFF"
+            android:textSize="18sp"
+            android:visibility="gone" />
     </LinearLayout>
 
-    <!-- 文件夹 chip 栏（横向，D-pad 左右导航） -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/folder_bar"
+    <!-- 头部底细线（同 web border-b white/10；仅手机） -->
+    <View
+        android:id="@+id/header_line"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:clipToPadding="false"
-        android:paddingStart="11dp"
-        android:paddingEnd="11dp"
-        android:paddingBottom="6dp" />
+        android:layout_height="1dp"
+        android:background="#1AFFFFFF"
+        android:visibility="gone" />
+
+    <!-- 文件夹 chip 栏 + 手机右缘渐隐/常驻展开圆钮（同 web TagBar coarse 分支） -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/folder_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipToPadding="false"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="10dp" />
+
+        <View
+            android:id="@+id/folder_fade"
+            android:layout_width="56dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="end"
+            android:background="@drawable/fade_right"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/expand_btn"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="end|center_vertical"
+            android:layout_marginEnd="12dp"
+            android:background="@drawable/icon_btn_bg"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="＝"
+            android:textColor="#B3FFFFFF"
+            android:textSize="14sp"
+            android:visibility="gone" />
+    </FrameLayout>
 </LinearLayout>

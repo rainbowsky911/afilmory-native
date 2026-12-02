@@ -40,6 +40,7 @@ object Api {
                     lastModified = o.optString("lastModified"),
                     width = o.optInt("width"),
                     height = o.optInt("height"),
+                    size = o.optLong("size"),
                     thumbnailKey = optStr(o, "thumbnailKey"),
                     previewKey = optStr(o, "previewKey"),
                     hidden = o.optBoolean("hidden", false)

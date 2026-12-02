@@ -14,7 +14,8 @@
         android:padding="5dp" />
 
     <!-- 标签索引面板（移植 web TagBar 展开态）：半透明遮罩点按收起 + 分类平铺面板；
-         下滑/Esc(返回)/点选 收起；TV 展开后自动聚焦首个 tag -->
+         下滑/Esc(返回)/点选 收起；TV 展开后自动聚焦首个 tag。
+         面板=抓手条 + 分类列表（同 web bottom sheet 观感），bg neutral-900/95 -->
     <FrameLayout
         android:id="@+id/tag_panel_overlay"
         android:layout_width="match_parent"
@@ -24,15 +25,47 @@
         android:focusable="false"
         android:visibility="gone">
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/tag_panel"
+        <LinearLayout
+            android:id="@+id/panel_sheet"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="top"
-            android:background="@color/surface"
-            android:clipToPadding="false"
-            android:padding="8dp" />
+            android:background="#F2171717"
+            android:orientation="vertical">
+
+            <View
+                android:layout_width="36dp"
+                android:layout_height="4dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="6dp"
+                android:background="@drawable/grabber_bg" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/tag_panel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipToPadding="false"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="16dp" />
+        </LinearLayout>
     </FrameLayout>
+
+    <!-- 回顶浮钮（同 web BackToTop：滚过 1.5 屏淡入，右下淡圆 ↑；仅 smooth 滚顶不重置筛选） -->
+    <TextView
+        android:id="@+id/back_top"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="80dp"
+        android:alpha="0"
+        android:background="@drawable/back_top_bg"
+        android:gravity="center"
+        android:text="↑"
+        android:textColor="#BFFFFFFF"
+        android:textSize="16sp" />
 
     <!-- 加载遮罩 -->
     <LinearLayout

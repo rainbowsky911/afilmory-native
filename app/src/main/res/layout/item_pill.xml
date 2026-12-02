@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 手机 tag 胶囊（同 web TagPill h-7 px-3.5 text-13）：count 用 Spannable 缩小淡化。
+     流式间隙 12dp（web gap-2=8px，用户反馈 8dp 仍挤，放宽到 12dp） -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="28dp"
+    android:layout_marginEnd="12dp"
+    android:layout_marginBottom="12dp"
+    android:background="@drawable/pill_bg"
+    android:focusable="true"
+    android:gravity="center"
+    android:paddingStart="14dp"
+    android:paddingEnd="14dp"
+    android:singleLine="true"
+    android:textColor="@drawable/pill_text"
+    android:textSize="13sp" />

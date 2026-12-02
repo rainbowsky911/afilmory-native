@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 落区圆形图标底（同 web bg-stone-200/50 border-stone-300/60） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#80E7E5E4" />
+    <stroke android:width="1dp" android:color="#99D6D3D1" />
+</shape>

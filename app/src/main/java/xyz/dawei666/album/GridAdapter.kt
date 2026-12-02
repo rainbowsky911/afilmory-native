@@ -17,6 +17,7 @@ class GridAdapter(private val onClick: (Int) -> Unit) : RecyclerView.Adapter<Gri
     var items: List<Any> = emptyList()
     var spanCount: Int = 4
     var masonry = false // 瀑布流：按 manifest 宽高比定高（StaggeredGridLayoutManager）；否则 4:3 等高
+    var mobile = false  // 手机卡圆角（同 web rounded-lg）；TV 保持方角+聚焦描边
     private var rv: RecyclerView? = null
 
     class VH(val root: FrameLayout, val thumb: ImageView, val badge: TextView) :
@@ -29,6 +30,7 @@ class GridAdapter(private val onClick: (Int) -> Unit) : RecyclerView.Adapter<Gri
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val v = LayoutInflater.from(parent.context).inflate(R.layout.item_grid, parent, false)
         val root = v as FrameLayout
+        if (mobile) root.roundedCorners(8 * parent.context.resources.displayMetrics.density)
         val thumb = v.findViewById<ImageView>(R.id.thumb)
         val badge = v.findViewById<TextView>(R.id.badge)
         // TV 焦点惯例：聚焦放大 + 描边（描边在 foreground selector 里）

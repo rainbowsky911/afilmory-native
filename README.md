@@ -78,6 +78,16 @@ adb -s 192.168.101.112:5555 shell monkey -p xyz.dawei666.album -c android.intent
   SAF 选图进队列 → 衍生图 thumb/preview webp 不放大、无 EXIF 时 dateTaken 兜底当前时间 →
   multipart 五字段 `file/folder/meta/thumb/preview` 逐字同 worker 契约（临时日志实证后已删）→
   假口令 401 整批终止弹回门禁显示服务端原文；成功路径待真机真口令复验
+- **标签面板流式复验**（模拟器竖屏）：面板由固定列 Grid 改 FlexboxLayoutManager wrap
+  （同 web flex-wrap）；胶囊宽随内容自动换行，间隙 12dp（8dp 用户反馈仍挤）；分类标题独占整行
+  （Flexbox LayoutParams MATCH_PARENT；裸 RecyclerView.LayoutParams 会 ClassCastException
+  崩在开面板瞬间，已修）；TV 保持 Grid + D-pad 走位不变
+- **上传选图改系统照片选择器复验**（模拟器 API34）：MediaStore.ACTION_PICK_IMAGES
+  （13+ 原生、11/12 经 R 扩展 2 回移，官方可用性口径），直接进相册大图网格多选，
+  取代 ACTION_OPEN_DOCUMENT 文件管理器文件夹视图（缩略图看不清，用户反馈）；
+  选 2 张 Add 回上传页入队列（缩略图/文件名/大小/等待态、底栏计数正确）；
+  老系统兜底 SAF；回调 clipData/OpenableColumns 契约不变；上传页新 UI（文件夹胶囊流/
+  队列卡/总进度/管理区）同轮实证
 
 ## v1 范围（电视画廊核心）
 
