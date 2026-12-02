@@ -1,6 +1,6 @@
 # afilmory-native
 
-帧忆相册的**原生 Android TV / 手机 app**——Kotlin + RecyclerView + Coil + Media3，
+帧忆的**原生 Android TV / 手机 app**——Kotlin + RecyclerView + Coil + Media3，
 直接消费 [afilmory-web](https://github.com/rainbowsky911/afilmory-web) 同一套 R2/B2 公开 JSON 数据源，
 **无 WebView、无应用后端**。与 WebView 壳（afilmory-tv，包名 `xyz.dawei666.photo`）可共存安装。
 
@@ -67,6 +67,9 @@ adb -s 192.168.101.112:5555 shell monkey -p xyz.dawei666.album -c android.intent
   面板到底再 ↓ 收起回网格
 - **首屏体验复验**：冷启动首秒方向键即有焦点（render 多次不再换 adapter 清焦点）；
   占位改纯深色底（山形图标观感似裂图，已除）
+- **幻灯片预载复验**（模拟器日志实证）：连续换图 bind 全部 `MEMORY_CACHE` 1-5ms 无转圈
+  （预载与 bind 同尺寸同格式 → 内存缓存键一致；offscreen ±2 + enqueue +3/+4）；
+  确认键单切换播放/暂停（吞 UP 防顶栏按钮二次 click）；播放中纯照片、暂停 UI 恢复截图像素实证
 
 ## v1 范围（电视画廊核心）
 

@@ -28,7 +28,8 @@ import coil.request.ImageRequest
 //   顶栏右上三按钮同 web TV 版：▶/⏸ 幻灯片、⛶ 放大全屏（fit↔铺满）、× 回网格（不是退应用）。
 //   幻灯片每 4 秒循环切下一张；TV 打开后 5 秒无操作自动开播（5 秒内按任意键取消自动播）。
 //   播放中 TV=纯照片（顶栏+信息栏全程隐藏，暂停才恢复）；手机=无操作 2.5 秒隐藏、触摸唤回。
-//   播放中套 Ken Burns 缓慢推近（1.0→1.06 / 4s，同 web）；预载 +2 张保证切换秒开。
+//   播放中套 Ken Burns 缓慢推近（1.0→1.06 / 4s，同 web）；
+//   预载：offscreen ±2 bind 同参数请求 + 再 enqueue +3/+4（同尺寸同格式暖内存缓存）→ 切换 MEMORY 命中秒开。
 class LightboxActivity : Activity() {
 
     private lateinit var pager: ViewPager2
@@ -46,6 +47,7 @@ class LightboxActivity : Activity() {
     private var playing = false
     private var fill = false // ⛶ 放大全屏：fitCenter 黑边 ↔ centerCrop 铺满裁切
     private var autoStartCanceled = false
+    private var centerHandled = false
     private var kenBurns: ObjectAnimator? = null
 
     // 幻灯片：每 4 秒循环切下一张（同 web setInterval 4000 + modulo）
@@ -90,8 +92,8 @@ class LightboxActivity : Activity() {
         }
 
         pager.adapter = LightboxAdapter()
-        // 预载相邻一张（Coil 磁盘缓存命中时秒开，同 web prefetch 思路）
-        pager.offscreenPageLimit = 1
+        // 预载相邻两张（bind 即发起同参数请求，暖内存缓存）；更远的靠 preloadAhead
+        pager.offscreenPageLimit = 2
         val pos = intent.getIntExtra("pos", 0).coerceIn(0, photos.size - 1)
         pager.setCurrentItem(pos, false)
         pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
@@ -106,6 +108,8 @@ class LightboxActivity : Activity() {
         })
         updateInfo(pos)
         preloadAhead(pos)
+        // 默认焦点给 pager=看图态（同 web TV 初始态）：确认=播放/暂停，而非顶栏按钮 click
+        pager.post { pager.requestFocus() }
         if (isTv() && photos.size >= 2) handler.postDelayed(autoStart, 5_000)
     }
 
@@ -116,14 +120,27 @@ class LightboxActivity : Activity() {
             if (playing) " · ● 播放中" else ""
     }
 
-    // 预载 +2（±1 已由 offscreenPageLimit 覆盖）：低优先 enqueue 只暖磁盘缓存，不抢主图
+    // 预载 +3/+4（±2 已由 offscreenPageLimit 覆盖）。
+    // 关键：预载请求必须与 bind 请求同尺寸同色彩格式——Coil 内存缓存键含 size/config，
+    // 参数不一致只暖磁盘、bind 仍现场解码（幻灯片转圈根因）；同参数则 bind 直接 MEMORY 命中秒开
     private fun preloadAhead(p: Int) {
-        if (photos.size < 3) return
-        val next2 = photos[(p + 2) % photos.size]
-        Coil.imageLoader(this).enqueue(
-            ImageRequest.Builder(this).data(Config.lightboxPhotoSrc(next2)).build()
-        )
+        if (photos.size < 5) return
+        val w = screenW()
+        val h = screenH()
+        for (d in 3..4) {
+            val ph = photos[(p + d) % photos.size]
+            Coil.imageLoader(this).enqueue(
+                ImageRequest.Builder(this)
+                    .data(Config.lightboxPhotoSrc(ph))
+                    .size(w, h)
+                    .allowRgb565(false)
+                    .build()
+            )
+        }
     }
+
+    private fun screenW() = pager.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+    private fun screenH() = pager.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
 
     private fun scheduleAdvance() {
         handler.removeCallbacks(advance)
@@ -249,11 +266,25 @@ class LightboxActivity : Activity() {
             }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
                 if (topFocused) return super.onKeyDown(keyCode, event) // 执行聚焦按钮
+                centerHandled = true
                 setPlaying(!playing)
                 return true
             }
         }
         return super.onKeyDown(keyCode, event)
+    }
+
+    // 自己处理过的确认键要吞掉 UP：触摸模式退出后焦点可能落到顶栏按钮上，
+    // CENTER 的 UP 会再触发一次按钮 click → 播放被双重切换立刻停掉（模拟器实证）
+    override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
+        if (centerHandled &&
+            (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER ||
+                keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+        ) {
+            centerHandled = false
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
     }
 
     override fun onDestroy() {
@@ -284,6 +315,8 @@ class LightboxActivity : Activity() {
                 if (fill) ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.FIT_CENTER
             holder.image.load(Config.lightboxPhotoSrc(ph)) {
                 crossfade(true)
+                // 与 preloadAhead 同尺寸同格式 → 内存缓存键一致，预载命中秒开
+                size(screenW(), screenH())
                 // 灯箱保画质：覆盖全局 RGB565，用 ARGB_8888（网格缩略图仍走 565 省内存）
                 allowRgb565(false)
                 listener(

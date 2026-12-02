@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">帧忆相册</string>
+    <string name="app_name">帧忆</string>
     <string name="mode_photo">照片</string>
     <string name="mode_video">视频</string>
     <string name="loading">正在加载…</string>
