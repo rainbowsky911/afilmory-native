@@ -16,6 +16,7 @@ class GridAdapter(private val onClick: (Int) -> Unit) : RecyclerView.Adapter<Gri
 
     var items: List<Any> = emptyList()
     var spanCount: Int = 4
+    var masonry = false // 瀑布流：按 manifest 宽高比定高（StaggeredGridLayoutManager）；否则 4:3 等高
     private var rv: RecyclerView? = null
 
     class VH(val root: FrameLayout, val thumb: ImageView, val badge: TextView) :
@@ -48,12 +49,19 @@ class GridAdapter(private val onClick: (Int) -> Unit) : RecyclerView.Adapter<Gri
         val item = items[position]
         holder.root.tag = position
 
-        // 单元格 4:3 横幅（电视画廊惯例）；宽度由 GridLayoutManager 分配，高度按宽算
+        // 宽度由 LayoutManager 分配，高度按宽算：照片墙/视频 4:3 等高（电视画廊惯例），
+        // 瀑布流按 manifest 宽高比（缺尺寸兜底 1:1，同 web；视频封面 16:9）
         val rvWidth = rv?.width?.takeIf { it > 0 }
             ?: holder.root.context.resources.displayMetrics.widthPixels
         val cellW = rvWidth / spanCount
+        val cellH = when {
+            !masonry -> cellW * 3 / 4
+            item is Photo && item.width > 0 && item.height > 0 -> cellW * item.height / item.width
+            item is Video -> cellW * 9 / 16
+            else -> cellW
+        }
         holder.root.layoutParams = RecyclerView.LayoutParams(
-            RecyclerView.LayoutParams.MATCH_PARENT, cellW * 3 / 4
+            RecyclerView.LayoutParams.MATCH_PARENT, cellH
         )
 
         when (item) {

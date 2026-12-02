@@ -6,13 +6,17 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,12 +24,16 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
-// 主屏：顶栏（照片/视频切换 + 计数）→ 文件夹 chip 栏 → 缩略图网格。
+// 主屏：头部（顶栏 + 文件夹 chip 栏）作为网格 header item **随内容滚动**——
+// 同 web TV 口径：顶栏非 sticky，下滑滚出视口、回顶自然回来；仅在顶部时 idle 30 秒隐藏、活动唤回。
+// 布局二元翻转同 web AppHeader：瀑布流（masonry，StaggeredGrid+manifest 宽高比）↔
+// 照片墙（justified，贪心封行两端齐平）；默认同 web 按本地小时奇偶，显式选择持久化。
 // 加载编排移植 web：磁盘缓存 SWR 秒开 → photo-index 轻量首屏 → folders.json 元数据 → 全量 manifest。
-// TV 体验：D-pad 焦点导航（RecyclerView 原生支持）、30 秒无操作隐藏顶栏（同 web TV_IDLE_HIDE_MS）。
 class MainActivity : Activity() {
 
+    private lateinit var headerView: View
     private lateinit var topBar: LinearLayout
     private lateinit var folderBar: RecyclerView
     private lateinit var grid: RecyclerView
@@ -35,46 +43,79 @@ class MainActivity : Activity() {
     private lateinit var countText: TextView
     private lateinit var modePhoto: TextView
     private lateinit var modeVideo: TextView
+    private lateinit var layoutBtn: TextView
 
     private val gridAdapter = GridAdapter { pos -> openItem(pos) }
+    private val justifiedAdapter = JustifiedAdapter { pos -> openItem(pos) }
     private val folderAdapter = FolderAdapter { key ->
         selectedFolder = key
         render()
     }
+    private lateinit var headerAdapter: HeaderAdapter
 
     private var mode = "photo"
+    private var layout = "masonry"
     private var selectedFolder: String? = null
     private var tv = false
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val idleHandler = Handler(Looper.getMainLooper())
-    private val hideBars = Runnable { setBarsVisible(false) }
+    private val hideBars = Runnable {
+        // 同 web：仅页面顶部才 idle 隐藏（滚出顶栏后它已离开视口，无需再藏）
+        if (atTop()) {
+            headerAdapter.setVisible(false)
+            // 焦点若留在被藏的头部里，交还网格，避免遥控器失焦
+            if (headerView.hasFocus()) grid.post { grid.requestFocus() }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         immersive()
         setContentView(R.layout.activity_main)
 
-        topBar = findViewById(R.id.top_bar)
-        folderBar = findViewById(R.id.folder_bar)
         grid = findViewById(R.id.grid)
         loadingOverlay = findViewById(R.id.loading_overlay)
         errorOverlay = findViewById(R.id.error_overlay)
         errorText = findViewById(R.id.error_text)
-        countText = findViewById(R.id.count_text)
-        modePhoto = findViewById(R.id.mode_photo)
-        modeVideo = findViewById(R.id.mode_video)
         tv = isTv()
 
+        // 布局默认同 web：偶数小时瀑布流、奇数小时照片墙；显式翻转过则记住选择
+        layout = getSharedPreferences("album", MODE_PRIVATE).getString("layout", null)
+            ?: if (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) % 2 == 0) "masonry" else "justified"
+
+        // 先挂 LayoutManager：inflate(header, grid, false) 会调 grid.generateLayoutParams，
+        // RecyclerView 在无 LM 时该方法直接抛 IllegalStateException（真机实测崩溃）
         grid.layoutManager = GridLayoutManager(this, spanCount())
-        grid.adapter = gridAdapter
+
+        // 头部 inflate 后交给 HeaderAdapter 作 position 0；控件引用从 headerView 取
+        headerView = LayoutInflater.from(this).inflate(R.layout.item_header, grid, false)
+        topBar = headerView.findViewById(R.id.top_bar)
+        folderBar = headerView.findViewById(R.id.folder_bar)
+        countText = headerView.findViewById(R.id.count_text)
+        modePhoto = headerView.findViewById(R.id.mode_photo)
+        modeVideo = headerView.findViewById(R.id.mode_video)
+        layoutBtn = headerView.findViewById(R.id.layout_btn)
+        headerAdapter = HeaderAdapter(headerView)
+
         grid.addItemDecoration(object : RecyclerView.ItemDecoration() {
             override fun getItemOffsets(
                 outRect: android.graphics.Rect, view: View,
                 parent: RecyclerView, state: RecyclerView.State
             ) {
+                val pos = parent.getChildAdapterPosition(view)
+                if (pos == 0) return // header 自带 padding
+                if (mode == "photo" && layout == "justified") return // 行内间隙由行自己管
                 val gap = dp(this@MainActivity, 3)
                 outRect.set(gap, gap, gap, gap)
+            }
+        })
+        // 滚回顶部 = 头部自然回到视口；若此前被 idle 藏掉则恢复（同 web 活动唤回）
+        grid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                if (!tv) return
+                if (atTop() && !headerAdapter.barsVisible) headerAdapter.setVisible(true)
+                scheduleIdleHide() // 滚动也算活动，重置 idle 计时（同 web scroll 事件）
             }
         })
         folderBar.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
@@ -82,14 +123,81 @@ class MainActivity : Activity() {
 
         modePhoto.setOnClickListener { mode = "photo"; selectedFolder = null; render() }
         modeVideo.setOnClickListener { mode = "video"; selectedFolder = null; render() }
+        layoutBtn.setOnClickListener {
+            layout = if (layout == "masonry") "justified" else "masonry"
+            getSharedPreferences("album", MODE_PRIVATE).edit().putString("layout", layout).apply()
+            render()
+        }
         findViewById<Button>(R.id.retry_btn).setOnClickListener { load() }
 
+        applyGrid()
         load()
     }
 
     // 列数按屏宽自适应：1080p 电视（960dp）→ 4 列，手机 → 2 列
     private fun spanCount(): Int =
         (resources.configuration.screenWidthDp / 220).coerceIn(2, 6)
+
+    private fun atTop(): Boolean = grid.computeVerticalScrollOffset() == 0
+
+    // 按 模式×布局 选 LayoutManager+适配器：视频恒等高网格；照片=瀑布流/照片墙
+    private fun applyGrid() {
+        gridAdapter.spanCount = spanCount()
+        val lm: RecyclerView.LayoutManager
+        val active: RecyclerView.Adapter<*>
+        when {
+            mode == "video" -> {
+                gridAdapter.masonry = false
+                val g = GridLayoutManager(this, spanCount())
+                g.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                    override fun getSpanSize(position: Int): Int =
+                        if (position == 0) g.spanCount else 1 // header 占满整行
+                }
+                lm = g
+                active = gridAdapter
+            }
+            layout == "masonry" -> {
+                gridAdapter.masonry = true
+                lm = StaggeredGridLayoutManager(spanCount(), StaggeredGridLayoutManager.VERTICAL)
+                active = gridAdapter
+            }
+            else -> {
+                lm = LinearLayoutManager(this)
+                active = justifiedAdapter
+            }
+        }
+        grid.layoutManager = lm
+        grid.adapter = ConcatAdapter(headerAdapter, active)
+    }
+
+    // 头部单 item 适配器：隐藏 = 高度 0（RecyclerView 不吃 GONE 语义，用尺寸 collapse）
+    private inner class HeaderAdapter(val root: View) :
+        RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        var barsVisible = true
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder =
+            object : RecyclerView.ViewHolder(root) {}
+
+        override fun getItemCount(): Int = 1
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            root.visibility = if (barsVisible) View.VISIBLE else View.GONE
+            val h = if (barsVisible) RecyclerView.LayoutParams.WRAP_CONTENT else 0
+            // 瀑布流下 header 必须 fullSpan，否则被塞进某一列
+            root.layoutParams = if (grid.layoutManager is StaggeredGridLayoutManager) {
+                StaggeredGridLayoutManager.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, h)
+                    .apply { isFullSpan = true }
+            } else {
+                RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, h)
+            }
+        }
+
+        fun setVisible(v: Boolean) {
+            if (barsVisible == v) return
+            barsVisible = v
+            notifyItemChanged(0)
+        }
+    }
 
     private fun load() {
         if (Repo.photos.isEmpty()) loadingOverlay.visibility = View.VISIBLE
@@ -154,6 +262,8 @@ class MainActivity : Activity() {
     private fun render() {
         modePhoto.isSelected = mode == "photo"
         modeVideo.isSelected = mode == "video"
+        layoutBtn.visibility = if (mode == "photo") View.VISIBLE else View.GONE
+        layoutBtn.text = if (layout == "masonry") "▦ 瀑布流" else "▤ 照片墙"
 
         if (mode == "photo") {
             // hidden 照片不进信息流（同 web App.tsx 过滤口径）
@@ -165,6 +275,20 @@ class MainActivity : Activity() {
             folderAdapter.tags = Repo.buildTags(visible)
             folderAdapter.total = visible.size
             countText.text = "${Repo.displayPhotos.size} 张"
+            if (layout == "justified") {
+                // 目标行高同 web：手机 180；TV 按屏高自适应 clamp(180,420)
+                val targetDp = if (tv) {
+                    (resources.configuration.screenHeightDp * 0.32).toInt().coerceIn(180, 420)
+                } else 180
+                justifiedAdapter.targetHPx = dp(this, targetDp)
+                justifiedAdapter.gapPx = dp(this, 3)
+                val rvW = grid.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+                val innerW = rvW - 2 * dp(this, 5) - dp(this, 3)
+                justifiedAdapter.photos = Repo.displayPhotos
+                justifiedAdapter.rows = JustifiedAdapter.buildRows(
+                    Repo.displayPhotos, justifiedAdapter.targetHPx, innerW, justifiedAdapter.gapPx
+                )
+            }
         } else {
             val filtered =
                 if (selectedFolder == null) Repo.videos else Repo.videos.filter { it.folder == selectedFolder }
@@ -176,9 +300,11 @@ class MainActivity : Activity() {
         }
 
         folderAdapter.selected = selectedFolder
-        gridAdapter.spanCount = spanCount()
+        applyGrid()
         gridAdapter.notifyDataSetChanged()
+        justifiedAdapter.notifyDataSetChanged()
         folderAdapter.notifyDataSetChanged()
+        headerAdapter.setVisible(true) // 筛选切换算活动，头部恢复可见
         grid.scrollToPosition(0)
         scheduleIdleHide()
     }
@@ -188,33 +314,17 @@ class MainActivity : Activity() {
         startActivity(Intent(this, cls).putExtra("pos", pos))
     }
 
-    // ── TV 顶栏 idle 隐藏（同 web：无活动 30 秒滑出，任意按键唤回）──
+    // ── TV 头部 idle 隐藏（同 web：顶部无活动 30 秒隐藏，任意按键/滚回顶部唤回）──
     private fun scheduleIdleHide() {
         idleHandler.removeCallbacks(hideBars)
         if (tv) idleHandler.postDelayed(hideBars, 30_000)
     }
 
-    private fun setBarsVisible(visible: Boolean) {
-        if (visible) {
-            topBar.visibility = View.VISIBLE
-            folderBar.visibility = View.VISIBLE
-            topBar.animate().alpha(1f).setDuration(150).start()
-            folderBar.animate().alpha(1f).setDuration(150).start()
-        } else {
-            topBar.animate().alpha(0f).setDuration(200).withEndAction {
-                topBar.visibility = View.GONE
-            }.start()
-            folderBar.animate().alpha(0f).setDuration(200).withEndAction {
-                folderBar.visibility = View.GONE
-            }.start()
-        }
-    }
-
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (tv && event.action == KeyEvent.ACTION_DOWN && topBar.visibility != View.VISIBLE) {
-            setBarsVisible(true)
+        if (tv && event.action == KeyEvent.ACTION_DOWN) {
+            if (atTop() && !headerAdapter.barsVisible) headerAdapter.setVisible(true)
+            scheduleIdleHide()
         }
-        if (tv && event.action == KeyEvent.ACTION_DOWN) scheduleIdleHide()
         return super.dispatchKeyEvent(event)
     }
 

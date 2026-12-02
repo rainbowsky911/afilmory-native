@@ -9,7 +9,57 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- 信息栏：标题 + 文件夹/日期/序号（遥控器确认键显隐） -->
+    <!-- 顶栏右上三按钮（同 web TV 版顶栏 ▶ ⛶ ×；🎲⬇↗ 为 web 手机专属不移植）：
+         ▶/⏸ 幻灯片播放暂停；⛶ 放大全屏（fit 黑边↔铺满裁切）；× 回网格（非退应用）。
+         可聚焦：TV 遥控器 ↑ 进顶栏、←→ 按钮间走位、Enter 执行聚焦项（同 web tvNavigation） -->
+    <LinearLayout
+        android:id="@+id/lb_top_bar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:orientation="horizontal"
+        android:padding="12dp">
+
+        <TextView
+            android:id="@+id/lb_play"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/chip_bg"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="▶"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/lb_full"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/chip_bg"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="⛶"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/lb_close"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/chip_bg"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="×"
+            android:textColor="@color/text_primary"
+            android:textSize="20sp" />
+    </LinearLayout>
+
+    <!-- 信息栏：标题 + 文件夹/日期/序号（播放中追加 ● 播放中，同 web 底栏） -->
     <LinearLayout
         android:id="@+id/info_bar"
         android:layout_width="match_parent"
