@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 网格单元焦点描边（TV D-pad 导航可见性）；默认透明 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:drawable="@drawable/focus_ring" />
+    <item android:drawable="@android:color/transparent" />
+</selector>

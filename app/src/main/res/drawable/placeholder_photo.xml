@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 网格占位图：深色底 + 山形太阳图标（缩略图到达前/无封面视频用） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#1A1F26" android:pathData="M0,0h24v24h0z" />
+    <path android:fillColor="#3A414B"
+        android:pathData="M8.5,9.5m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0" />
+    <path android:fillColor="#3A414B" android:pathData="M5,17l4,-5 3,3.5 2.5,-3 4.5,4.5z" />
+</vector>

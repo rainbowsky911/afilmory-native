@@ -1,0 +1,1 @@
+# 默认规则即可（minify 未开启）；Coil/OkHttp/Media3 自带 consumer rules
