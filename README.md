@@ -114,6 +114,10 @@ adb -s 192.168.101.112:5555 shell monkey -p xyz.dawei666.album -c android.intent
 - **TV 形态收口**（用户明确）：回顶浮钮 TV 隐藏（updateBackTop 加 !tv）；上传入口 TV 本就
   无（仅在手机 ⋯ 菜单）；竖缝占位/锦瑟/入场动画 TV 共享生效；TV 深滚实证无回顶钮、
   D-pad 金边焦点正常
+- **照片卡圆角双端齐 web rounded-lg（8dp）**：用户问「棱角是不是直角」对照 web 核查——
+  手机本就有圆角（outline clip 生效；曾误判方角，因列扫描窗口起于弧线之下证据无效，
+  重扫 dx=1 顶边下沉 12px 吻合 21px 半径弧）；TV 原生曾方角而 web TV 同组件同圆角 →
+  去掉 mobile 门槛双端统一 8dp；焦点描边半径 6dp 同步 8dp 贴卡缘；TV 截图实证弧线
 
 ## v1 范围（电视画廊核心）
 

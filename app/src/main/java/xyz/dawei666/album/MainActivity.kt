@@ -137,8 +137,7 @@ class MainActivity : Activity() {
             dp(this, 16), folderBar.paddingTop,
             dp(this, if (tv) 11 else 56), folderBar.paddingBottom
         )
-        gridAdapter.mobile = !tv
-        justifiedAdapter.mobile = !tv
+
         folderAdapter.mobile = !tv
         panelAdapter.mobile = !tv
         expandBtn.setOnClickListener { togglePanel() }
