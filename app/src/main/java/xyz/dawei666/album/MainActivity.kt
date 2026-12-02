@@ -372,16 +372,32 @@ class MainActivity : Activity() {
         panelRv.layoutParams = lp
         panelOverlay.visibility = View.VISIBLE
         panelOpen = true
+        // 面板开着时屏蔽遮罩背后（网格+头部）的焦点：否则 D-pad 会走到掩罩下的缩略图，
+        // 表现为「面板里选不中、滑不动」（电视真机用户反馈）。
+        // grid 自身也要失焦资格：触摸模式下开面板时 tag.requestFocus 无效，
+        // 首个方向键退出触摸模式后框架会把焦点给默认焦点视图（grid RV 自身）→ 方向键全死
+        grid.descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        grid.isFocusable = false
         folderAdapter.expanded = true
         folderAdapter.notifyItemChanged(folderAdapter.itemCount - 1)
-        // TV：展开后自动聚焦首个 tag（0 是 header），遥控器方向键直接接上（同 web panelRef）
-        panelRv.post { panelRv.findViewHolderForAdapterPosition(1)?.itemView?.requestFocus() }
+        // TV：展开后自动聚焦首个 tag（0 是 header），遥控器方向键直接接上（同 web panelRef）。
+        // 用 preDraw 保证首帧布局完成后 VH 已存在（post 时机在慢设备上可能早于布局）
+        panelRv.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                panelRv.viewTreeObserver.removeOnPreDrawListener(this)
+                val target = panelRv.findViewHolderForAdapterPosition(1)?.itemView ?: panelRv
+                target.requestFocus()
+                return true
+            }
+        })
     }
 
     private fun closePanel() {
         if (!panelOpen) return
         panelOpen = false
         panelOverlay.visibility = View.GONE
+        grid.descendantFocusability = android.view.ViewGroup.FOCUS_BEFORE_DESCENDANTS
+        grid.isFocusable = true
         folderAdapter.expanded = false
         folderAdapter.notifyItemChanged(folderAdapter.itemCount - 1)
         // 焦点交还：在顶部回索引 chip，否则回网格，避免遥控器失焦
@@ -399,6 +415,11 @@ class MainActivity : Activity() {
         if (panelOpen) {
             if (keyCode == KeyEvent.KEYCODE_BACK) {
                 closePanel() // 同 web Esc 收面板
+                return true
+            }
+            // 焦点不在面板里（触摸模式开面板/焦点被框架重置）：首个方向键先snap进面板
+            if (!panelRv.hasFocus()) {
+                (panelRv.findViewHolderForAdapterPosition(1)?.itemView ?: panelRv).requestFocus()
                 return true
             }
             // TV「下滑关闭」的遥控器对应物：面板已到底再按 ↓ = 收面板回网格

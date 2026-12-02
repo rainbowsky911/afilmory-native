@@ -20,6 +20,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="#99000000"
+        android:descendantFocusability="afterDescendants"
+        android:focusable="false"
         android:visibility="gone">
 
         <androidx.recyclerview.widget.RecyclerView
