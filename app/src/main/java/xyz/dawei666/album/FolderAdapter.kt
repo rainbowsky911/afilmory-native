@@ -30,7 +30,7 @@ class FolderAdapter(private val onClick: (String?) -> Unit) :
     override fun onBindViewHolder(holder: VH, position: Int) {
         holder.text.tag = position
         if (position == 0) {
-            holder.text.text = "📚 全部 ($total)"
+            holder.text.text = "🖼️ 全部 ($total)"
             holder.text.isSelected = selected == null
         } else {
             val t = tags[position - 1]
