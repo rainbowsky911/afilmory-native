@@ -118,6 +118,13 @@ adb -s 192.168.101.112:5555 shell monkey -p xyz.dawei666.album -c android.intent
   手机本就有圆角（outline clip 生效；曾误判方角，因列扫描窗口起于弧线之下证据无效，
   重扫 dx=1 顶边下沉 12px 吻合 21px 半径弧）；TV 原生曾方角而 web TV 同组件同圆角 →
   去掉 mobile 门槛双端统一 8dp；焦点描边半径 6dp 同步 8dp 贴卡缘；TV 截图实证弧线
+- **照片墙模式=无缝马赛克墙：直角+2px 发丝缝（双端+web 同改）**：设计定案——直角赢的
+  场景是缝≤2px 的扫览墙（Instagram/iOS/Google Photos 库网格、Flickr justified），
+  圆角在发丝缝交点留穿孔缺口；瀑布流保持圆角 6dp=「物件挂墙」，两模式两语言。
+  原生 justified 去 roundedCorners、gapPx 3dp→2 物理 px（横 marginEnd+行 bottomMargin，
+  decoration 对 justified 早退故行缝行自己补）、方角焦点描边 focus_border_square；
+  web JustifiedGrid GAP 6→2、justified 卡去 rounded-lg（MediaCard 视频变体同）。
+  手机像素实证 dx=1/dx=21 顶边同高（直角）+横竖缝均 2px；TV 切照片墙实证整面无缝墙
 
 ## v1 范围（电视画廊核心）
 

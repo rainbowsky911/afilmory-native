@@ -60,12 +60,16 @@ class JustifiedAdapter(private val onClick: (Int) -> Unit) : RecyclerView.Adapte
         val h = if (r.closed) (innerW - gapPx * (r.idx.size - 1)) / r.aspectSum else targetHPx.toFloat()
 
         holder.row.removeAllViews()
+        // 行缝=发丝缝（同横向 gapPx）：decoration 对 justified 早退不管行距，行自己补
+        (holder.row.layoutParams as RecyclerView.LayoutParams).bottomMargin = gapPx
         val inflater = LayoutInflater.from(ctx)
         for (i in r.idx.indices) {
             val ph = photos[r.idx[i]]
             val w = (h * r.aspects[i]).toInt()
             val cell = inflater.inflate(R.layout.item_grid, holder.row, false) as FrameLayout
-            cell.roundedCorners(8 * ctx.resources.displayMetrics.density) // 手机+TV 同 web rounded-lg
+            // 照片墙=无缝马赛克墙：直角（圆角会在发丝缝交点留穿孔缺口）+ 方角焦点描边；
+            // 瀑布流仍圆角=「物件挂墙」，两模式两语言（设计定案，web 同改）
+            cell.foreground = ctx.getDrawable(R.drawable.focus_border_square)
             val lp = LinearLayout.LayoutParams(w, h.toInt())
             if (i < r.idx.size - 1) lp.marginEnd = gapPx
             cell.layoutParams = lp

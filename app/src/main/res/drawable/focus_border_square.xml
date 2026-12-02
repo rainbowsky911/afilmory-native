@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 照片墙方角卡焦点描边 selector（瀑布流圆角卡用 focus_border） -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:drawable="@drawable/focus_ring_square" />
+    <item android:drawable="@android:color/transparent" />
+</selector>

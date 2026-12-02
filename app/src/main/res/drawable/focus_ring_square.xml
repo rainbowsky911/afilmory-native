@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 照片墙（无缝马赛克）方角焦点描边：卡直角则描边直角，贴卡缘 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <stroke android:width="3dp" android:color="@color/accent" />
+    <solid android:color="@android:color/transparent" />
+</shape>

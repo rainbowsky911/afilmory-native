@@ -552,7 +552,7 @@ class MainActivity : Activity() {
                     (resources.configuration.screenHeightDp * 0.32).toInt().coerceIn(180, 420)
                 } else 180
                 justifiedAdapter.targetHPx = dp(this, targetDp)
-                justifiedAdapter.gapPx = dp(this, 3)
+                justifiedAdapter.gapPx = 2 // 发丝缝（物理 px 不随密度）：无缝墙直角才不穿孔
                 val rvW = grid.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
                 val innerW = rvW - 2 * dp(this, 5) - dp(this, 3)
                 justifiedAdapter.photos = Repo.displayPhotos
