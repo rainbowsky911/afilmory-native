@@ -17,6 +17,8 @@ fun Activity.immersive() {
     )
     if (Build.VERSION.SDK_INT >= 30) {
         window.setDecorFitsSystemWindows(false)
+        // 先强制创建 DecorView：insetsController 依赖它，setContentView 之前调用会 NPE（模拟器实测崩溃）
+        window.decorView
         window.insetsController?.let {
             it.hide(WindowInsets.Type.systemBars())
             it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
