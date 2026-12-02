@@ -18,7 +18,7 @@ class AlbumApp : Application() {
         val loader = ImageLoader.Builder(this)
             .memoryCache {
                 MemoryCache.Builder(this)
-                    .maxSizeBytes(48L * 1024 * 1024)
+                    .maxSizeBytes(48 * 1024 * 1024) // MemoryCache 上限参数是 Int（DiskCache 才是 Long）
                     .build()
             }
             .diskCache {
