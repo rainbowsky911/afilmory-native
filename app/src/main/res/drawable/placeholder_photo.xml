@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 网格占位：纯深色底、无图标（山形图标观感像「裂图」，用户反馈；web 网格亦无图标占位）。
-     缩略图到达后 crossfade 淡入，空槽观感=待加载而非损坏 -->
+<!-- 网格占位：与背景同色（用户反馈：占位比背景浅时，未加载/滚动回收态整屏露出
+     黑色竖缝——瀑布流列缝贯通全屏、照片墙圆角端头喇叭口外扩似裂纹）。
+     同色后未加载=均匀深色底，缝与圆角不可见；缩略图到达后 crossfade 淡入。
+     无图标（山形图标观感像「裂图」，早前反馈；web 网格亦无图标占位） -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/surface" />
+    <solid android:color="@color/bg" />
 </shape>
