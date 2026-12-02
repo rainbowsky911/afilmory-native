@@ -27,7 +27,7 @@ import coil.request.ImageRequest
 //   ↑ 聚焦顶栏按钮 → 顶栏态：←→ 按钮间走位、Enter 执行聚焦项、↓ 回看图态（同 web tvNavigation）。
 //   顶栏右上三按钮同 web TV 版：▶/⏸ 幻灯片、⛶ 放大全屏（fit↔铺满）、× 回网格（不是退应用）。
 //   幻灯片每 4 秒循环切下一张；TV 打开后 5 秒无操作自动开播（5 秒内按任意键取消自动播）。
-//   播放中顶栏+信息栏无操作 2.5 秒隐藏、任意按键/触摸唤回；暂停时常显。
+//   播放中 TV=纯照片（顶栏+信息栏全程隐藏，暂停才恢复）；手机=无操作 2.5 秒隐藏、触摸唤回。
 //   播放中套 Ken Burns 缓慢推近（1.0→1.06 / 4s，同 web）；预载 +2 张保证切换秒开。
 class LightboxActivity : Activity() {
 
@@ -42,6 +42,7 @@ class LightboxActivity : Activity() {
 
     private val photos get() = Repo.displayPhotos
     private val handler = Handler(Looper.getMainLooper())
+    private var tv = false
     private var playing = false
     private var fill = false // ⛶ 放大全屏：fitCenter 黑边 ↔ centerCrop 铺满裁切
     private var autoStartCanceled = false
@@ -68,6 +69,7 @@ class LightboxActivity : Activity() {
         immersive()
         setContentView(R.layout.activity_lightbox)
 
+        tv = isTv()
         pager = findViewById(R.id.pager)
         topBar = findViewById(R.id.lb_top_bar)
         infoBar = findViewById(R.id.info_bar)
@@ -143,7 +145,15 @@ class LightboxActivity : Activity() {
         if (p) {
             scheduleAdvance()
             startKenBurns()
-            showUiThenHide()
+            // 用户口径：TV 播放中=纯照片，顶栏+信息栏全程不出现（比 web 更彻底）；
+            // 手机保留触摸唤回（无确认键，否则播放中无法暂停）
+            if (tv) {
+                handler.removeCallbacks(hideUi)
+                topBar.visibility = View.GONE
+                infoBar.visibility = View.GONE
+            } else {
+                showUiThenHide()
+            }
         } else {
             stopKenBurns()
             handler.removeCallbacks(hideUi)
@@ -192,11 +202,12 @@ class LightboxActivity : Activity() {
         currentHolder()?.image?.apply { scaleX = 1f; scaleY = 1f }
     }
 
-    // 任意按键取消「5 秒自动开播」（同 web once keydown cancel）；播放中按键唤回 UI
+    // 任意按键取消「5 秒自动开播」（同 web once keydown cancel）；
+    // 播放中手机触摸唤回 UI，TV 保持纯照片（暂停才恢复 UI）
     private fun onUserActivity() {
         autoStartCanceled = true
         handler.removeCallbacks(autoStart)
-        if (playing) showUiThenHide()
+        if (playing && !tv) showUiThenHide()
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
@@ -212,6 +223,7 @@ class LightboxActivity : Activity() {
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> {
                 if (!topFocused) {
+                    if (playing && tv) return true // 播放中纯照片，↑ 不唤 UI（先确认暂停）
                     if (topBar.visibility != View.VISIBLE) showUiThenHide()
                     playBtn.requestFocus()
                     return true

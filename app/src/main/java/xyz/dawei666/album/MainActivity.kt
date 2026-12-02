@@ -47,11 +47,19 @@ class MainActivity : Activity() {
 
     private val gridAdapter = GridAdapter { pos -> openItem(pos) }
     private val justifiedAdapter = JustifiedAdapter { pos -> openItem(pos) }
-    private val folderAdapter = FolderAdapter { key ->
+    private val folderAdapter = FolderAdapter({ key ->
         selectedFolder = key
+        render()
+    }, { togglePanel() })
+    private val panelAdapter = TagPanelAdapter { key ->
+        selectedFolder = key
+        closePanel()
         render()
     }
     private lateinit var headerAdapter: HeaderAdapter
+    private lateinit var panelOverlay: View
+    private lateinit var panelRv: RecyclerView
+    private var panelOpen = false
 
     private var mode = "photo"
     private var layout = "masonry"
@@ -113,6 +121,7 @@ class MainActivity : Activity() {
         // 滚回顶部 = 头部自然回到视口；若此前被 idle 藏掉则恢复（同 web 活动唤回）
         grid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                if (dy > 0 && panelOpen) closePanel() // 同 web：下滑顶栏隐藏即收面板
                 if (!tv) return
                 if (atTop() && !headerAdapter.barsVisible) headerAdapter.setVisible(true)
                 scheduleIdleHide() // 滚动也算活动，重置 idle 计时（同 web scroll 事件）
@@ -120,6 +129,28 @@ class MainActivity : Activity() {
         })
         folderBar.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         folderBar.adapter = folderAdapter
+
+        // 索引面板：header 占满整行，tag 走原生焦点；遮罩点按收起（同 web）
+        panelOverlay = findViewById(R.id.tag_panel_overlay)
+        panelRv = findViewById(R.id.tag_panel)
+        val plm = GridLayoutManager(this, spanCount())
+        plm.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+            override fun getSpanSize(position: Int): Int =
+                if (panelAdapter.items[position] is TagPanelAdapter.Item.Header) plm.spanCount else 1
+        }
+        panelRv.layoutManager = plm
+        panelRv.adapter = panelAdapter
+        panelOverlay.setOnClickListener { closePanel() }
+        // 手机形态：遮罩上下滑手势=关闭（同 web 页面滚动收面板；触摸无法滚到遮罩下的网格）
+        var downY = 0f
+        panelOverlay.setOnTouchListener { _, ev ->
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> downY = ev.y
+                android.view.MotionEvent.ACTION_MOVE ->
+                    if (ev.y - downY > dp(this, 48)) { closePanel(); return@setOnTouchListener true }
+            }
+            false
+        }
 
         modePhoto.setOnClickListener { mode = "photo"; selectedFolder = null; render() }
         modeVideo.setOnClickListener { mode = "video"; selectedFolder = null; render() }
@@ -140,8 +171,14 @@ class MainActivity : Activity() {
 
     private fun atTop(): Boolean = grid.computeVerticalScrollOffset() == 0
 
-    // 按 模式×布局 选 LayoutManager+适配器：视频恒等高网格；照片=瀑布流/照片墙
+    // 按 模式×布局 选 LayoutManager+适配器：视频恒等高网格；照片=瀑布流/照片墙。
+    // 组合没变就不换 adapter——首屏加载会连续 render 多次，换 adapter 会清焦点，
+    // 造成「刚进应用方向键失灵」窗口（真机用户反馈）
+    private var appliedKey: String? = null
     private fun applyGrid() {
+        val key = "$mode/$layout/${spanCount()}"
+        if (key == appliedKey) return
+        appliedKey = key
         gridAdapter.spanCount = spanCount()
         val lm: RecyclerView.LayoutManager
         val active: RecyclerView.Adapter<*>
@@ -259,7 +296,13 @@ class MainActivity : Activity() {
         folderAdapter.notifyDataSetChanged()
     }
 
+    private var lastUserKey: String? = null
+
     private fun render() {
+        // 仅用户主动切换（模式/文件夹/布局）才回顶；后台数据接管不打断滚动位置
+        val userKey = "$mode/$selectedFolder/$layout"
+        val userChanged = userKey != lastUserKey
+        lastUserKey = userKey
         modePhoto.isSelected = mode == "photo"
         modeVideo.isSelected = mode == "video"
         layoutBtn.visibility = if (mode == "photo") View.VISIBLE else View.GONE
@@ -300,13 +343,72 @@ class MainActivity : Activity() {
         }
 
         folderAdapter.selected = selectedFolder
+        if (panelOpen) {
+            panelAdapter.items = TagPanelAdapter.build(folderAdapter.tags, folderAdapter.total, selectedFolder)
+            panelAdapter.notifyDataSetChanged()
+        }
         applyGrid()
         gridAdapter.notifyDataSetChanged()
         justifiedAdapter.notifyDataSetChanged()
         folderAdapter.notifyDataSetChanged()
         headerAdapter.setVisible(true) // 筛选切换算活动，头部恢复可见
-        grid.scrollToPosition(0)
+        if (userChanged) grid.scrollToPosition(0)
+        // TV 首屏：无任何焦点时主动给网格，方向键落地即可走位
+        if (tv && currentFocus == null) grid.post { grid.requestFocus() }
         scheduleIdleHide()
+    }
+
+    // ── 标签索引面板（同 web TagBar 展开态：分类平铺/遮罩/Esc/下滑 收起，TV 自动聚焦首 tag）──
+    private fun togglePanel() {
+        if (panelOpen) closePanel() else openPanel()
+    }
+
+    private fun openPanel() {
+        panelAdapter.items = TagPanelAdapter.build(folderAdapter.tags, folderAdapter.total, selectedFolder)
+        panelAdapter.notifyDataSetChanged()
+        val lp = panelRv.layoutParams as android.widget.FrameLayout.LayoutParams
+        lp.topMargin = if (headerView.height > 0) headerView.height else dp(this, 100)
+        lp.height = (resources.displayMetrics.heightPixels * 0.65).toInt() // 同 web max-h 65vh
+        panelRv.layoutParams = lp
+        panelOverlay.visibility = View.VISIBLE
+        panelOpen = true
+        folderAdapter.expanded = true
+        folderAdapter.notifyItemChanged(folderAdapter.itemCount - 1)
+        // TV：展开后自动聚焦首个 tag（0 是 header），遥控器方向键直接接上（同 web panelRef）
+        panelRv.post { panelRv.findViewHolderForAdapterPosition(1)?.itemView?.requestFocus() }
+    }
+
+    private fun closePanel() {
+        if (!panelOpen) return
+        panelOpen = false
+        panelOverlay.visibility = View.GONE
+        folderAdapter.expanded = false
+        folderAdapter.notifyItemChanged(folderAdapter.itemCount - 1)
+        // 焦点交还：在顶部回索引 chip，否则回网格，避免遥控器失焦
+        if (atTop()) {
+            folderBar.post {
+                folderBar.findViewHolderForAdapterPosition(folderAdapter.itemCount - 1)
+                    ?.itemView?.requestFocus()
+            }
+        } else {
+            grid.post { grid.requestFocus() }
+        }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (panelOpen) {
+            if (keyCode == KeyEvent.KEYCODE_BACK) {
+                closePanel() // 同 web Esc 收面板
+                return true
+            }
+            // TV「下滑关闭」的遥控器对应物：面板已到底再按 ↓ = 收面板回网格
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && !panelRv.canScrollVertically(1)) {
+                closePanel()
+                grid.post { grid.requestFocus() }
+                return true
+            }
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     private fun openItem(pos: Int) {
