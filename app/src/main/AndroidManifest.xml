@@ -35,5 +35,12 @@
             android:name=".VideoActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden" />
+
+        <!-- 上传仅手机形态：TV 入口 GONE + onCreate 自守卫 -->
+        <activity
+            android:name=".UploadActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

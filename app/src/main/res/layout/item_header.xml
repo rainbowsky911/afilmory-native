@@ -76,6 +76,23 @@
             android:textColor="@color/text_primary"
             android:textSize="15sp" />
 
+        <!-- 上传入口：仅手机形态可见（TV 不需要上传，运行时 GONE） -->
+        <TextView
+            android:id="@+id/upload_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/chip_bg"
+            android:focusable="true"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="7dp"
+            android:paddingBottom="7dp"
+            android:singleLine="true"
+            android:text="⬆ 上传"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp" />
+
         <TextView
             android:id="@+id/count_text"
             android:layout_width="wrap_content"

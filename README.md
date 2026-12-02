@@ -70,6 +70,10 @@ adb -s 192.168.101.112:5555 shell monkey -p xyz.dawei666.album -c android.intent
 - **幻灯片预载复验**（模拟器日志实证）：连续换图 bind 全部 `MEMORY_CACHE` 1-5ms 无转圈
   （预载与 bind 同尺寸同格式 → 内存缓存键一致；offscreen ±2 + enqueue +3/+4）；
   确认键单切换播放/暂停（吞 UP 防顶栏按钮二次 click）；播放中纯照片、暂停 UI 恢复截图像素实证
+- **上传复验**（模拟器，仅手机形态）：顶栏「⬆ 上传」入口 → 口令门禁（30 分钟 TTL）→
+  SAF 选图进队列 → 衍生图 thumb/preview webp 不放大、无 EXIF 时 dateTaken 兜底当前时间 →
+  multipart 五字段 `file/folder/meta/thumb/preview` 逐字同 worker 契约（临时日志实证后已删）→
+  假口令 401 整批终止弹回门禁显示服务端原文；成功路径待真机真口令复验
 
 ## v1 范围（电视画廊核心）
 
@@ -79,10 +83,13 @@ Ken Burns 缓推、**TV 播放中纯照片无 UI**、手机 2.5s 隐藏/触摸�
 标签索引面板（folder 栏末位「☰ 索引」chip 展开：FEATURED/DESTINATIONS/THEMES & VIBES/OTHERS
 分类平铺全部 tag，同 web TagBar 展开态；遮罩点按/下滑、返回键、TV 面板到底再 ↓ 收起；点选即筛选并收起）、
 视频硬解播放、D-pad 焦点（灯箱 ↑ 顶栏 ←→ 走位 Enter 执行 ↓ 回看图）、头部随内容滚动（同 web 非 sticky）、
-TV 顶部 30 秒 idle 隐藏、SWR 缓存秒开、加载/错误/重试态。
+TV 顶部 30 秒 idle 隐藏、SWR 缓存秒开、加载/错误/重试态、
+**手机形态上传**（顶栏「⬆ 上传」，TV 入口 GONE + Activity 自守卫；移植 web UploadPage：
+口令门禁 30 分钟 TTL、SAF 多选免存储权限、thumb 800/preview 1920 衍生图、活队列串行、
+网络失败退避重试 ≤2、单张 3 分钟硬超时、上传期间屏幕常亮、批次成功回主屏自动重拉 manifest）。
 
 未移植（web 专属或电视用不上，需要时再加）：旅行地图、背景音乐、诗词叠字、
-留言板、上传/管理页、时间轴布局、灯箱 🎲⬇↗（web 手机专属）。
+留言板、管理页、时间轴布局、灯箱 🎲⬇↗（web 手机专属）。
 
 ## 遥控器口径（TV）
 

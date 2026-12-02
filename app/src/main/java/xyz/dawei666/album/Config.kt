@@ -9,6 +9,10 @@ object Config {
     const val VIDEO_CDN = "https://b2.dawei666.xyz"
     const val PREFIX = "life"
 
+    // 上传 Worker（同 web config.ts；口令运行时输入，不进包不进仓库）
+    const val UPLOAD_API = "https://upload.dawei666.xyz/upload"
+    const val VERIFY_API = "https://upload.dawei666.xyz/verify"
+
     val PHOTOS_MANIFEST_URL = "$PHOTO_CDN/$PREFIX/manifest.json"
     val PHOTO_INDEX_URL = "$PHOTO_CDN/$PREFIX/photo-index.json"
     val VIDEOS_MANIFEST_URL = "$VIDEO_CDN/$PREFIX/videos.json"

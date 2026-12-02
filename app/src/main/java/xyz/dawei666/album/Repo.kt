@@ -12,6 +12,8 @@ object Repo {
     var videos: List<Video> = emptyList()
     var indexFolders: List<IndexFolder> = emptyList()
     var loaded = false
+    // 上传成功后置脏：主屏 onResume 见脏即重拉 manifest（新照片立刻进网格）
+    var dirty = false
 
     // 当前网格展示的过滤后列表（灯箱/视频页按 position 读取）
     var displayPhotos: List<Photo> = emptyList()
@@ -70,6 +72,14 @@ object Repo {
             true
         } catch (e: Exception) {
             false
+        }
+    }
+
+    // 上传后作废快照：避免 30 分钟 TTL 内旧快照先渲染造成「传了看不到」
+    fun invalidateCache() {
+        try {
+            cacheFile?.delete()
+        } catch (_: Exception) {
         }
     }
 

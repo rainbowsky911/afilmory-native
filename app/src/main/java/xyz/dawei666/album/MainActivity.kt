@@ -104,6 +104,11 @@ class MainActivity : Activity() {
         modePhoto = headerView.findViewById(R.id.mode_photo)
         modeVideo = headerView.findViewById(R.id.mode_video)
         layoutBtn = headerView.findViewById(R.id.layout_btn)
+        // 上传仅手机形态（TV 无上传需求，同 web TV 模式无上传入口）
+        headerView.findViewById<View>(R.id.upload_btn).apply {
+            visibility = if (tv) View.GONE else View.VISIBLE
+            setOnClickListener { startActivity(Intent(this@MainActivity, UploadActivity::class.java)) }
+        }
         headerAdapter = HeaderAdapter(headerView)
 
         grid.addItemDecoration(object : RecyclerView.ItemDecoration() {
@@ -453,6 +458,11 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // 上传批次成功回来：重拉 manifest，新照片立刻进网格
+        if (Repo.dirty) {
+            Repo.dirty = false
+            load()
+        }
         scheduleIdleHide()
     }
 
