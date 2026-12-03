@@ -1,5 +1,7 @@
 # afilmory-native
 
+[![Build APK](https://github.com/rainbowsky911/afilmory-native/actions/workflows/build.yml/badge.svg)](https://github.com/rainbowsky911/afilmory-native/actions/workflows/build.yml)
+
 帧忆的**原生 Android TV / 手机 app**——Kotlin + RecyclerView + Coil + Media3，
 直接消费 [afilmory-web](https://github.com/rainbowsky911/afilmory-web) 同一套 R2/B2 公开 JSON 数据源，
 **无 WebView、无应用后端**。与 WebView 壳（afilmory-tv，包名 `xyz.dawei666.photo`）可共存安装。
@@ -44,6 +46,13 @@ export JAVA_HOME=~/Library/Java/JavaVirtualMachines/openjdk-17.0.2/Contents/Home
 ```
 
 纯 Kotlin/Java，**无任何 native .so** → 不限 ABI，32 位电视（小米 MiTV-ASTR0 只有 armeabi-v7a）可装。
+
+## CI 自动打包（GitHub Actions）
+
+`.github/workflows/build.yml`：**每次 push 到 main 自动触发**（也可在 Actions 页手动 workflow_dispatch），
+云端 JDK 17 + Gradle 8.7 + SDK 34 跑 `assembleDebug`，产物 `afilmory-native-debug-apk`
+以 artifact 上传（保留 30 天），在仓库 Actions → 对应 run → Artifacts 下载，免本地装环境。
+不用任何 secrets；debug 签名，无 release keystore。其他分支 push / PR 不触发。
 
 ## 安装（电视走局域网 ADB，见 xiaomi-tv-adb skill）
 
@@ -160,15 +169,18 @@ adb -s 192.168.101.112:5555 shell monkey -p xyz.dawei666.album -c android.intent
 
 ## v1 范围（电视画廊核心）
 
-已实现：照片/视频网格、文件夹筛选、瀑布流（manifest 宽高比错列）↔ 照片墙（justified 行等高两端齐平）
-二元翻转（默认同 web 按小时奇偶，显式选择持久化）、灯箱左右导航 + 幻灯片（4s 循环、TV 5s 自动播、
+已实现：照片/视频网格、文件夹筛选、瀑布流（manifest 宽高比错列、圆角 6dp）↔ 照片墙（justified 行等高两端齐平、
+直角+2px 发丝缝=无缝马赛克墙）二元翻转（默认同 web 按小时奇偶，显式选择持久化；单开关钮只列去向，布局左/模式右）、
+灯箱左右导航 + 幻灯片（4s 循环、TV 5s 自动播、
 Ken Burns 缓推、**TV 播放中纯照片无 UI**、手机 2.5s 隐藏/触摸唤回）、顶栏 ▶ ⛶ ×（播放暂停 / fit↔铺满放大 / 回网格非退应用）、
-标签索引面板（folder 栏末位「☰ 索引」chip 展开：FEATURED/DESTINATIONS/THEMES & VIBES/OTHERS
+标签索引面板（TV「☰ 索引」chip 插第一屏行内第 5 个 tag 后、不足 5 个落末位，遥控器右几下即达；
+手机 expand 钮常驻右缘。展开 FEATURED/DESTINATIONS/THEMES & VIBES/OTHERS
 分类平铺全部 tag，同 web TagBar 展开态；遮罩点按/下滑、返回键、TV 面板到底再 ↓ 收起；点选即筛选并收起）、
 视频硬解播放、D-pad 焦点（灯箱 ↑ 顶栏 ←→ 走位 Enter 执行 ↓ 回看图）、头部随内容滚动（同 web 非 sticky）、
-TV 顶部 30 秒 idle 隐藏、SWR 缓存秒开、加载/错误/重试态、
-**手机形态上传**（顶栏「⬆ 上传」，TV 入口 GONE + Activity 自守卫；移植 web UploadPage：
-口令门禁 30 分钟 TTL、SAF 多选免存储权限、thumb 800/preview 1920 衍生图、活队列串行、
+TV 顶部 30 秒 idle 隐藏、TV 回顶浮钮（滚过 1.5 屏淡入，最右列/行末卡右键焦点可达）、SWR 缓存秒开、加载/错误/重试态、
+**手机形态上传**（⋯ 菜单入口，TV 无入口 + Activity 自守卫；移植 web UploadPage：
+口令门禁 30 分钟 TTL、系统照片选择器多选免存储权限（13+ 原生、11/12 经 R 扩展 2 回移，老系统兜底 SAF）、
+thumb 800/preview 1920 衍生图、活队列串行、
 网络失败退避重试 ≤2、单张 3 分钟硬超时、上传期间屏幕常亮、批次成功回主屏自动重拉 manifest）。
 
 未移植（web 专属或电视用不上，需要时再加）：旅行地图、背景音乐、诗词叠字、
@@ -177,8 +189,9 @@ TV 顶部 30 秒 idle 隐藏、SWR 缓存秒开、加载/错误/重试态、
 ## 遥控器口径（TV）
 
 - 网格：D-pad 走位、确认进灯箱/视频；顶栏 chip（照片/视频、瀑布流/照片墙）与文件夹 chip 均可聚焦；
-  folder 栏右移到底「☰ 索引」展开标签面板（自动聚焦首个 tag），面板内走位点选即筛选；
-  返回键 / 面板到底再按 ↓ / 遮罩下滑 收起
+  folder 栏右移几下到行内「☰ 索引」chip（第一屏第 5 个 tag 后）展开标签面板（自动聚焦首个 tag），
+  面板内走位点选即筛选；返回键 / 面板到底再按 ↓ / 遮罩下滑 收起；
+  滚过 1.5 屏后最右列/行末卡再按右聚焦回顶浮钮，OK 平滑回顶收起、焦点交还 header
 - 灯箱：←→ 翻图；确认 = 幻灯片播放/暂停；↑ 聚焦顶栏按钮（←→ 走位、Enter 执行）；↓ 回看图态；返回 = 退出
 - TV 开灯箱 5 秒无操作自动播幻灯片（5 秒内按任意键取消）；**TV 播放中纯照片**（顶栏/信息栏全程隐藏），
   确认暂停后 UI 恢复；手机播放中触摸唤回 UI（无确认键，保留暂停入口）
