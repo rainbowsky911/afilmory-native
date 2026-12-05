@@ -205,6 +205,11 @@ class MainActivity : Activity() {
         panelOverlay = findViewById(R.id.tag_panel_overlay)
         panelRv = findViewById(R.id.tag_panel)
         panelSheet = findViewById(R.id.panel_sheet)
+        // TV 面板保持旧观感（无抓手条、原 surface 底）；手机才用 web bottom sheet 样式
+        if (tv) {
+            panelSheet.findViewById<View>(R.id.panel_grabber).visibility = View.GONE
+            panelSheet.setBackgroundColor(getColor(R.color.surface))
+        }
         // 手机=flex-wrap 流式（同 web TagBar 展开态 flex-wrap gap-2）：胶囊宽随内容、
         // 自动换行、行距 8dp；固定列 Grid 会把长短胶囊塞进等宽格且行贴行（用户反馈「挤在一块」）。
         // TV 保持 Grid + spanSizeLookup（header 满行），D-pad 走位不变。

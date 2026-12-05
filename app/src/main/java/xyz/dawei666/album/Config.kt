@@ -3,17 +3,17 @@ package xyz.dawei666.album
 import android.net.Uri
 
 // CDN 域名与 manifest 地址（移植 afilmory-web/src/config.ts，改桶/换域名只动这一个文件）
-// 图片走 R2：img.dawei666.xyz；视频走 B2：b2.dawei666.xyz（Worker 服务端签名，直链即可播放）
+// 图片走 R2：img.dawei666.asia；视频走 B2：b2.dawei666.asia（Worker 服务端签名，直链即可播放）
 object Config {
-    const val PHOTO_CDN = "https://img.dawei666.xyz"
-    const val VIDEO_CDN = "https://b2.dawei666.xyz"
+    const val PHOTO_CDN = "https://img.dawei666.asia"
+    const val VIDEO_CDN = "https://b2.dawei666.asia"
     const val PREFIX = "life"
 
     // 上传 Worker（同 web config.ts；口令运行时输入，不进包不进仓库）
-    const val UPLOAD_API = "https://upload.dawei666.xyz/upload"
-    const val VERIFY_API = "https://upload.dawei666.xyz/verify"
+    const val UPLOAD_API = "https://upload.dawei666.asia/upload"
+    const val VERIFY_API = "https://upload.dawei666.asia/verify"
     // 删除端点（同 web config.ts）：仅当天可删 + 频率兜底在 Worker 侧；body {s3Key, tzOffset}
-    const val DELETE_API = "https://upload.dawei666.xyz/delete"
+    const val DELETE_API = "https://upload.dawei666.asia/delete"
 
     val PHOTOS_MANIFEST_URL = "$PHOTO_CDN/$PREFIX/manifest.json"
     val PHOTO_INDEX_URL = "$PHOTO_CDN/$PREFIX/photo-index.json"
