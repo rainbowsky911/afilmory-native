@@ -1,5 +1,10 @@
 pluginManagement {
     repositories {
+        // 阿里云镜像优先：本机网络 dl.google.com 不可达（2026-12-05 实测），
+        // 镜像缺的包自动回落官方源；CI（GitHub Actions）走官方源不受影响
+        maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
+        maven { url 'https://maven.aliyun.com/repository/google' }
+        maven { url 'https://maven.aliyun.com/repository/central' }
         google()
         mavenCentral()
         gradlePluginPortal()
@@ -8,6 +13,8 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        maven { url 'https://maven.aliyun.com/repository/google' }
+        maven { url 'https://maven.aliyun.com/repository/central' }
         google()
         mavenCentral()
     }
