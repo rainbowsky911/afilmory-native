@@ -62,6 +62,9 @@ adb -s 192.168.101.112:5555 install -r -g app/build/outputs/apk/debug/app-debug.
 adb -s 192.168.101.112:5555 shell monkey -p xyz.dawei666.album -c android.intent.category.LAUNCHER 1
 ```
 
+公网下载（R2 固定 key，覆盖发布；发布与边缘缓存刷新见 r2-upload skill）：
+`https://img.dawei666.asia/apk/afilmory.apk`
+
 ## 真机验证（2026-12-02）
 
 - **电视**（MiTV-ASTR0 / HyperOS Android 14 / 纯 32 位）：安装无 ABI 报错；1080p@320dpi → 4 列网格；
