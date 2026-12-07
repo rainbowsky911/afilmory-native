@@ -38,6 +38,17 @@
                 android:textColor="@color/ink"
                 android:textSize="12sp" />
 
+            <!-- 改名入口（默认原名；仅队列空闲且未完成时可见，同 × 移除） -->
+            <TextView
+                android:id="@+id/up_rename"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:padding="4dp"
+                android:text="✎"
+                android:textColor="@color/ink_faint"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
             <TextView
                 android:id="@+id/up_state"
                 android:layout_width="wrap_content"

@@ -54,13 +54,14 @@ import java.util.concurrent.TimeUnit
 //   活队列串行消费 pending（运行中追加/重试都进同一循环）；网络类失败退避重试 ≤2（1s→3s）；
 //   单张硬超时 3 分钟；上传期间屏幕常亮（锁屏杀请求是批量失败高发场景）；
 //   multipart 契约逐字同 worker/upload.js：file/folder/meta/thumb/preview；
+//   队列项可改名（✎，默认原名、扩展名锁定；worker 以 file 名做存储名/标题，重名自动 _2/_3）；
 //   批次有成功 → Repo 置脏 + 作废快照，主屏 onResume 重拉 manifest 新照片立刻可见。
 class UploadActivity : Activity() {
 
     private class UploadException(msg: String, val retryable: Boolean = false, val fatalAuth: Boolean = false) :
         Exception(msg)
 
-    private class Item(val uri: Uri, val name: String, val size: Long) {
+    private class Item(val uri: Uri, var name: String, val size: Long) {
         var status = "pending" // pending/processing/uploading/done/error（同 web STATUS_TEXT）
         var progress = 0
         var error: String? = null
@@ -295,6 +296,50 @@ class UploadActivity : Activity() {
                     err.text = "删除失败：${e.message}"
                     err.visibility = View.VISIBLE
                     ok.isEnabled = true
+                }
+            }
+        }
+        dlg.show()
+    }
+
+    // 改名弹窗：预填原名主干、扩展名锁定（拆分规则同 worker/upload.js：最后一个 . 且不在首位）。
+    // 仅队列空闲时可改（入口可见性同 × 移除），避免与上传中的读名竞争；
+    // 重名无需客户端查重，worker 自动加 _2/_3 后缀。
+    private fun openRename(item: Item) {
+        val dot = item.name.lastIndexOf('.')
+        val base = if (dot > 0) item.name.substring(0, dot) else item.name
+        val ext = if (dot > 0) item.name.substring(dot) else ""
+        val view = LayoutInflater.from(this).inflate(R.layout.dialog_rename, null)
+        val dlg = android.app.Dialog(this)
+        dlg.setContentView(view)
+        dlg.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0))
+        dlg.window?.setDimAmount(0.4f) // 同删除弹窗 scrim
+        dlg.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dlg.setCanceledOnTouchOutside(true)
+        val input = view.findViewById<EditText>(R.id.rename_input)
+        val extView = view.findViewById<TextView>(R.id.rename_ext)
+        val err = view.findViewById<TextView>(R.id.rename_err)
+        input.setText(base)
+        input.selectAll() // 全选便于整体替换，也保留光标编辑原名
+        extView.text = ext
+        extView.visibility = if (ext.isEmpty()) View.GONE else View.VISIBLE
+        view.findViewById<View>(R.id.rename_cancel).setOnClickListener { dlg.dismiss() }
+        view.findViewById<View>(R.id.rename_ok).setOnClickListener {
+            val name = input.text.toString().trim()
+            when {
+                name.isEmpty() -> {
+                    err.text = "名字不能为空"
+                    err.visibility = View.VISIBLE
+                }
+                // 存储名会拼进 R2 key（life/文件夹/名字.扩展名），路径分隔符与控制字符必须拦下
+                name.any { it in "/\\:*?\"<>|" || it.code < 0x20 } -> {
+                    err.text = "名字不能包含 / \\ : * ? \" < > | 字符"
+                    err.visibility = View.VISIBLE
+                }
+                else -> {
+                    item.name = name + ext
+                    dlg.dismiss()
+                    refresh()
                 }
             }
         }
@@ -651,6 +696,7 @@ class UploadActivity : Activity() {
             val size: TextView = v.findViewById(R.id.up_size)
             val err: TextView = v.findViewById(R.id.up_err)
             val prog: ProgressBar = v.findViewById(R.id.up_prog)
+            val rename: TextView = v.findViewById(R.id.up_rename)
             val remove: TextView = v.findViewById(R.id.up_remove)
         }
 
@@ -696,6 +742,9 @@ class UploadActivity : Activity() {
                 synchronized(items) { items.remove(item) }
                 refresh()
             }
+            // 改名入口与 × 移除同条件：队列空闲且未完成（上传中/已完成不可改）
+            holder.rename.visibility = holder.remove.visibility
+            holder.rename.setOnClickListener { openRename(item) }
             // 失败项点按=单张重试（同 web retryOne）；lambda 隐式 it 是 View，故用显式 item
             holder.itemView.setOnClickListener {
                 if (item.status == "error" && !running) {
