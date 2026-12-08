@@ -124,9 +124,11 @@ class MainActivity : Activity() {
         expandBtn.visibility = if (tv) View.GONE else View.VISIBLE
         headerView.findViewById<View>(R.id.folder_fade).visibility = View.VISIBLE
         headerView.findViewById<View>(R.id.header_line).visibility = if (tv) View.GONE else View.VISIBLE
+        // 手机末位 chip 要能滚出渐隐+圆钮区（80dp，同 web pr-20）；渐隐宽 80dp 留足淡出段，
+        // 标签不会没淡完就被圆钮"咬掉"（原 56dp 只比圆钮占位宽 12dp）
         folderBar.setPaddingRelative(
             dp(this, 16), folderBar.paddingTop,
-            dp(this, if (tv) 11 else 56), folderBar.paddingBottom
+            dp(this, if (tv) 11 else 80), folderBar.paddingBottom
         )
 
         folderAdapter.mobile = !tv
