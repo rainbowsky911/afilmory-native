@@ -139,6 +139,9 @@ class MainActivity : Activity() {
         val menuView = LayoutInflater.from(this).inflate(R.layout.menu_mobile, null)
         menuMode = menuView.findViewById(R.id.menu_mode)
         menuLayout = menuView.findViewById(R.id.menu_layout)
+        // 菜单底注版本号：v1.0.<commit 数> · <短 sha>（BuildConfig 由 git 自动生成，见 app/build.gradle）
+        menuView.findViewById<android.widget.TextView>(R.id.menu_version).text =
+            "v${BuildConfig.VERSION_NAME} · ${BuildConfig.BUILD_SHA}"
         menuPopup = android.widget.PopupWindow(
             menuView, dp(this, 240), android.view.ViewGroup.LayoutParams.WRAP_CONTENT, true
         ).apply {

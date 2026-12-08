@@ -65,6 +65,12 @@ adb -s 192.168.101.112:5555 shell monkey -p xyz.dawei666.album -c android.intent
 公网下载（R2 固定 key，覆盖发布；发布与边缘缓存刷新见 r2-upload skill）：
 `https://img.dawei666.asia/apk/afilmory.apk`
 
+版本号自动取自 git，不手工维护：`versionCode` = commit 数（单调递增，Android 凭它判升级）、
+`versionName` = `1.0.<count>`；短 sha 进 `BuildConfig.BUILD_SHA`，手机 ⋯ 菜单底注显示
+`v1.0.<count> · <sha>`，一眼看出「这包是哪个 commit」。CI checkout 用 `fetch-depth: 0`（浅克隆 count 恒 1）。
+R2 发布是手动步骤（CI 只产 artifact，不持 R2 凭证）：本地 `assembleDebug` 后按 r2-upload skill
+覆盖 `apk/afilmory.apk`；覆盖旧 key 后必须 purge 边缘缓存再用普通 URL 回验 sha256（旧 key 有 4 小时缓存）。
+
 ## 真机验证（2026-12-02）
 
 - **电视**（MiTV-ASTR0 / HyperOS Android 14 / 纯 32 位）：安装无 ABI 报错；1080p@320dpi → 4 列网格；

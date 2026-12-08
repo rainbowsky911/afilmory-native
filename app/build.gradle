@@ -3,6 +3,21 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+// 版本号自动取自 git，不手工维护：versionCode = commit 数（单调递增，Android 凭它判升级），
+// versionName = 1.0.<count>；短 sha 进 BuildConfig 供菜单底显示「这包是哪个 commit」。
+// CI checkout 必须 fetch-depth: 0（浅克隆 count 恒 1）；无 git 环境兜底 1 / unknown。
+def gitOut = { String cmd ->
+    try {
+        def p = cmd.execute(null, rootProject.projectDir)
+        p.waitFor()
+        return p.exitValue() == 0 ? p.text.trim() : ''
+    } catch (Exception ignored) {
+        return ''
+    }
+}
+def commitCount = Math.max(1, (gitOut('git rev-list --count HEAD') ?: '1').toInteger())
+def buildSha = gitOut('git rev-parse --short HEAD') ?: 'unknown'
+
 android {
     namespace 'xyz.dawei666.album'
     compileSdk 34
@@ -11,8 +26,13 @@ android {
         applicationId "xyz.dawei666.album"
         minSdk 21
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        versionCode commitCount
+        versionName "1.0.${commitCount}"
+        buildConfigField "String", "BUILD_SHA", "\"${buildSha}\""
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     buildTypes {

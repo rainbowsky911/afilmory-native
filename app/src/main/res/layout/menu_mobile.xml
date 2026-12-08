@@ -67,4 +67,17 @@
         android:text="▤ 照片墙"
         android:textColor="#BFFFFFFF"
         android:textSize="14sp" />
+
+    <!-- 版本号底注：v1.0.<commit 数> · <短 sha>，一眼看出「这包是哪个 commit」（与 versionCode 同源） -->
+    <TextView
+        android:id="@+id/menu_version"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
+        android:singleLine="true"
+        android:textColor="#66FFFFFF"
+        android:textSize="11sp" />
 </LinearLayout>
