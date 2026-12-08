@@ -68,8 +68,16 @@ adb -s 192.168.101.112:5555 shell monkey -p xyz.dawei666.album -c android.intent
 版本号自动取自 git，不手工维护：`versionCode` = commit 数（单调递增，Android 凭它判升级）、
 `versionName` = `1.0.<count>`；短 sha 进 `BuildConfig.BUILD_SHA`，手机 ⋯ 菜单底注显示
 `v1.0.<count> · <sha>`，一眼看出「这包是哪个 commit」。CI checkout 用 `fetch-depth: 0`（浅克隆 count 恒 1）。
-R2 发布是手动步骤（CI 只产 artifact，不持 R2 凭证）：本地 `assembleDebug` 后按 r2-upload skill
-覆盖 `apk/afilmory.apk`；覆盖旧 key 后必须 purge 边缘缓存再用普通 URL 回验 sha256（旧 key 有 4 小时缓存）。
+R2 发布是手动步骤（CI 只产 artifact，不持 R2 凭证），本地 `assembleDebug` 后一条命令：
+
+```sh
+scripts/publish_apk.sh
+```
+
+同时发两个 key：**日期戳归档** `apk/afilmory-v<versionName>-<YYYYMMDD>.apk`（不可变：新 key
+从未被缓存、天然免疫边缘缓存，直链/回滚用这个，文件名自证「哪天的哪个版本」）+ **固定别名
+`apk/afilmory.apk`** 覆盖（上面的人肉链接）。zone `edge_cache_ttl=7200` 是强制覆盖（对象级
+Cache-Control 无效），故别名覆盖后脚本自动 purge 并对两个 key 普通 URL 回验 sha256；判据与坑见 r2-upload skill。
 
 ## 真机验证（2026-12-02）
 
