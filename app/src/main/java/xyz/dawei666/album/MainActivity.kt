@@ -54,6 +54,12 @@ class MainActivity : Activity() {
     private lateinit var menuMode: TextView
     private lateinit var menuLayout: TextView
     private lateinit var menuPopup: android.widget.PopupWindow
+    private lateinit var snow: SnowView
+    private lateinit var skinBtn: TextView
+    private lateinit var skinChip: TextView
+    private lateinit var wordmark: TextView
+    private lateinit var headerLine: View
+    private var xmas = true
 
     private val gridAdapter = GridAdapter { pos -> openItem(pos) }
     private val justifiedAdapter = JustifiedAdapter { pos -> openItem(pos) }
@@ -135,6 +141,18 @@ class MainActivity : Activity() {
         panelAdapter.mobile = !tv
         expandBtn.setOnClickListener { togglePanel() }
         headerView.findViewById<View>(R.id.wordmark).setOnClickListener { goHome() }
+        // 圣诞皮肤（默认开启，用户指定）：雪花层 + 字标 🎄 + 头部细线节日渐变。
+        // 开关位置：手机 ⋯ 左侧圆钮 / TV chip 组首位（模式开关保持最右）；显式切换持久化
+        wordmark = headerView.findViewById(R.id.wordmark)
+        headerLine = headerView.findViewById(R.id.header_line)
+        skinBtn = headerView.findViewById(R.id.skin_btn)
+        skinChip = headerView.findViewById(R.id.skin_chip)
+        snow = findViewById(R.id.snow)
+        skinBtn.visibility = if (tv) View.GONE else View.VISIBLE
+        xmas = getSharedPreferences("album", MODE_PRIVATE).getBoolean("xmas_skin", true)
+        skinBtn.setOnClickListener { toggleXmas() }
+        skinChip.setOnClickListener { toggleXmas() }
+        applyXmas()
         // ⋯ 菜单（同 web AppHeader overflow）：上传/照片/视频/布局收拢，点后自动收起
         val menuView = LayoutInflater.from(this).inflate(R.layout.menu_mobile, null)
         menuMode = menuView.findViewById(R.id.menu_mode)
@@ -292,6 +310,23 @@ class MainActivity : Activity() {
             backTop.clearFocus()
             backTop.post { grid.getChildAt(0)?.requestFocus() }
         }
+    }
+
+    // ── 圣诞皮肤：开关只切氛围层（雪花/字标/细线），照片内容与焦点走位不受影响 ──
+    private fun toggleXmas() {
+        xmas = !xmas
+        getSharedPreferences("album", MODE_PRIVATE).edit().putBoolean("xmas_skin", xmas).apply()
+        applyXmas()
+    }
+
+    private fun applyXmas() {
+        snow.visibility = if (xmas) View.VISIBLE else View.GONE
+        if (xmas) snow.start() else snow.stop()
+        wordmark.text = if (xmas) "帧忆 🎄" else getString(R.string.app_name)
+        if (xmas) headerLine.setBackgroundResource(R.drawable.xmas_line)
+        else headerLine.setBackgroundColor(0x1AFFFFFF)
+        skinBtn.alpha = if (xmas) 1f else 0.4f
+        skinChip.isSelected = xmas
     }
 
     // 字标单击 = home（同 web goHome）：回照片墙全部标签、收面板、恢复头部、平滑回顶。
@@ -860,11 +895,13 @@ class MainActivity : Activity() {
             Repo.dirty = false
             load()
         }
+        if (xmas) snow.start()
         scheduleIdleHide()
     }
 
     override fun onPause() {
         idleHandler.removeCallbacks(hideBars)
+        snow.stop() // 离开首页（灯箱/视频/后台）停帧驱动，不空转耗电
         super.onPause()
     }
 

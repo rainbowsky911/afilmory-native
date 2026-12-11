@@ -13,6 +13,13 @@
         android:clipToPadding="false"
         android:padding="5dp" />
 
+    <!-- 圣诞皮肤雪花层：纯视觉覆盖，触摸/焦点穿透；在网格之上、面板/浮钮/遮罩之下 -->
+    <xyz.dawei666.album.SnowView
+        android:id="@+id/snow"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
     <!-- 标签索引面板（移植 web TagBar 展开态）：半透明遮罩点按收起 + 分类平铺面板；
          下滑/Esc(返回)/点选 收起；TV 展开后自动聚焦首个 tag。
          面板=抓手条 + 分类列表（同 web bottom sheet 观感），bg neutral-900/95 -->

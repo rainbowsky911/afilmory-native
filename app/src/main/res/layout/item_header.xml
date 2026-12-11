@@ -50,12 +50,30 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal">
 
+            <!-- 圣诞皮肤开关（TV chip）：选中态=皮肤开（金边，同文件夹 chip 视觉语言）；
+                 雪/字标 🎄 自明当前状态。模式开关保持最右（用户指定），故插 chip 组首位 -->
+            <TextView
+                android:id="@+id/skin_chip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/chip_bg"
+                android:focusable="true"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingTop="7dp"
+                android:paddingBottom="7dp"
+                android:singleLine="true"
+                android:text="🎄 圣诞"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+
             <!-- 布局二元翻转（同 web AppHeader：瀑布流↔照片墙；仅照片模式可见）。
                  顺序：布局在左、模式开关在最右（用户指定） -->
             <TextView
                 android:id="@+id/layout_btn"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
                 android:background="@drawable/chip_bg"
                 android:focusable="true"
                 android:paddingStart="16dp"
@@ -86,6 +104,19 @@
                 android:textColor="@color/text_primary"
                 android:textSize="15sp" />
         </LinearLayout>
+
+        <!-- 手机：圣诞皮肤开关圆钮（⋯ 左侧）：开=正常、关=变暗；雪花本身自明状态 -->
+        <TextView
+            android:id="@+id/skin_btn"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/icon_btn_bg"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="🎄"
+            android:textSize="16sp"
+            android:visibility="gone" />
 
         <!-- 手机：⋯ 圆钮（同 web kebab overflow），菜单收拢上传/照片/视频/布局；
              三圆点用矢量居中（文本字形基线偏下，用户反馈不协调） -->
