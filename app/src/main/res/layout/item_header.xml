@@ -131,7 +131,14 @@
             android:visibility="gone" />
     </LinearLayout>
 
-    <!-- 头部底细线（同 web border-b white/10；仅手机） -->
+    <!-- 圣诞彩灯串（皮肤开时取代底细线，手机/TV 同挂）：垂弧电线+四色慢眨灯泡 -->
+    <xyz.dawei666.album.XmasLightsView
+        android:id="@+id/xmas_lights"
+        android:layout_width="match_parent"
+        android:layout_height="18dp"
+        android:visibility="gone" />
+
+    <!-- 头部底细线（同 web border-b white/10；仅手机；皮肤开时让位彩灯串） -->
     <View
         android:id="@+id/header_line"
         android:layout_width="match_parent"

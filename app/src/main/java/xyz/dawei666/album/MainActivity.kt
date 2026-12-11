@@ -55,6 +55,7 @@ class MainActivity : Activity() {
     private lateinit var menuLayout: TextView
     private lateinit var menuPopup: android.widget.PopupWindow
     private lateinit var snow: SnowView
+    private lateinit var lights: XmasLightsView
     private lateinit var skinBtn: TextView
     private lateinit var skinChip: TextView
     private lateinit var wordmark: TextView
@@ -129,7 +130,6 @@ class MainActivity : Activity() {
         // 手机展开钮常驻右缘；TV 走 row 内第一屏索引 chip（浮钮与 chip 重叠焦点不可达）
         expandBtn.visibility = if (tv) View.GONE else View.VISIBLE
         headerView.findViewById<View>(R.id.folder_fade).visibility = View.VISIBLE
-        headerView.findViewById<View>(R.id.header_line).visibility = if (tv) View.GONE else View.VISIBLE
         // 手机末位 chip 要能滚出渐隐+圆钮区（80dp，同 web pr-20）；渐隐宽 80dp 留足淡出段，
         // 标签不会没淡完就被圆钮"咬掉"（原 56dp 只比圆钮占位宽 12dp）
         folderBar.setPaddingRelative(
@@ -148,6 +148,7 @@ class MainActivity : Activity() {
         skinBtn = headerView.findViewById(R.id.skin_btn)
         skinChip = headerView.findViewById(R.id.skin_chip)
         snow = findViewById(R.id.snow)
+        lights = headerView.findViewById(R.id.xmas_lights)
         skinBtn.visibility = if (tv) View.GONE else View.VISIBLE
         xmas = getSharedPreferences("album", MODE_PRIVATE).getBoolean("xmas_skin", true)
         skinBtn.setOnClickListener { toggleXmas() }
@@ -322,9 +323,12 @@ class MainActivity : Activity() {
     private fun applyXmas() {
         snow.visibility = if (xmas) View.VISIBLE else View.GONE
         if (xmas) snow.start() else snow.stop()
+        lights.visibility = if (xmas) View.VISIBLE else View.GONE
+        if (xmas) lights.start() else lights.stop()
         wordmark.text = if (xmas) "帧忆 🎄" else getString(R.string.app_name)
-        if (xmas) headerLine.setBackgroundResource(R.drawable.xmas_line)
-        else headerLine.setBackgroundColor(0x1AFFFFFF)
+        // 皮肤开：彩灯串取代细线（TV 细线本就 GONE）；关：还原手机细线
+        headerLine.visibility = if (!xmas && !tv) View.VISIBLE else View.GONE
+        skinBtn.setBackgroundResource(if (xmas) R.drawable.xmas_btn_bg else R.drawable.icon_btn_bg)
         skinBtn.alpha = if (xmas) 1f else 0.4f
         skinChip.isSelected = xmas
     }
@@ -896,12 +900,14 @@ class MainActivity : Activity() {
             load()
         }
         if (xmas) snow.start()
+        if (xmas) lights.start()
         scheduleIdleHide()
     }
 
     override fun onPause() {
         idleHandler.removeCallbacks(hideBars)
         snow.stop() // 离开首页（灯箱/视频/后台）停帧驱动，不空转耗电
+        lights.stop()
         super.onPause()
     }
 
