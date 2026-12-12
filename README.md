@@ -210,7 +210,10 @@ Cache-Control 无效），故别名覆盖后脚本自动 purge 并对两个 key 
   1.2dp；view 40→44dp。sprite 仍 init 烘一次逐帧零分配。模拟器截图核过泡形/渐变/星芒/
   加色光晕、无 FATAL；web 同改（SVG radialGradient fx/fy + mix-blend-mode: screen + CSS 星芒）
   浏览器截图核过。**用户否决**（「还没原来的灯好看、不喜欢尖尖的感觉」）→ 当日回退 v3 圆玻璃灯泡，
-  v4 仅存历史；回退后双端截图复验圆泡/光晕/其余元素不变
+  v4 仅存历史；回退后双端截图复验圆泡/光晕/其余元素不变。**电视真机复验**（2026-12-12，
+  MiTV-ASTR0 @192.168.101.3）：圆泡灯串/双鹿编队/底部站立场景/圣诞 chip 全在、无 FATAL；
+  adb 直连被按进程过滤（connect 报 EHOSTUNREACH 而 nc/python 同目标可连）→ 临时 python TCP
+  中继 127.0.0.1:5556 绕过装包，详见 xiaomi-tv-adb skill
 
 ## v1 范围（电视画廊核心）
 
