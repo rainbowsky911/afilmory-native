@@ -176,6 +176,32 @@ class SnowView @JvmOverloads constructor(
         driftBack?.let { canvas.drawPath(it, paint) }
         paint.color = 0xC8FFFFFF.toInt()
         driftFront?.let { canvas.drawPath(it, paint) }
+        // 圣诞场景（web 同口径）：雪橇编队定时掠过天空 + 积雪上站树/礼物/雪人。
+        // emoji 静态/确定函数绘制，无逐帧分配；雪层本身触摸/焦点穿透不变
+        val d = resources.displayMetrics.density
+        paint.color = 0xFFFFFFFF.toInt()
+        paint.textAlign = Paint.Align.CENTER
+        // 雪橇编队：34s 周期、12s 横穿（其余时间在屏外）；emoji 驯鹿/雪橇朝左 →
+        // 右→左飞、驯鹿在左领路、Santa 坐橇上；高度落在照片区不压标签行，轻微起伏
+        val cyc = t % 34f
+        if (cyc < 12f) {
+            val size = 26 * d
+            val trainW = size * 3
+            val xc = w + trainW / 2 - (cyc / 12f) * (w + trainW)
+            val y = h * 0.22f + sin(t * 1.6f) * 3 * d
+            paint.textSize = size
+            canvas.drawText("🦌🛷", xc, y, paint)
+            paint.textSize = 20 * d
+            canvas.drawText("🎅", xc + size, y - size * 0.62f, paint)
+        }
+        // 屏底corner场景：站在前层积雪里（基线略低于雪顶缘）
+        paint.textSize = 44 * d
+        canvas.drawText("🎄", w * 0.07f, h - 3 * d, paint)
+        paint.textSize = 22 * d
+        canvas.drawText("🎁", w * 0.07f + 38 * d, h - 3 * d, paint)
+        paint.textSize = 36 * d
+        canvas.drawText("⛄", w * 0.93f, h - 3 * d, paint)
+        paint.textAlign = Paint.Align.LEFT
     }
 
     override fun onDetachedFromWindow() {
