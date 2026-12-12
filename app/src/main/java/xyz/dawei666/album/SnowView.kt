@@ -190,7 +190,7 @@ class SnowView @JvmOverloads constructor(
             val xc = w + trainW / 2 - (cyc / 12f) * (w + trainW)
             val y = h * 0.22f + sin(t * 1.6f) * 3 * d
             paint.textSize = size
-            canvas.drawText("🦌🛷", xc, y, paint)
+            canvas.drawText("🦌🦌🛷", xc, y, paint)
             paint.textSize = 20 * d
             canvas.drawText("🎅", xc + size, y - size * 0.62f, paint)
         }
