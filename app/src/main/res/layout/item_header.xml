@@ -135,7 +135,7 @@
     <xyz.dawei666.album.XmasLightsView
         android:id="@+id/xmas_lights"
         android:layout_width="match_parent"
-        android:layout_height="40dp"
+        android:layout_height="44dp"
         android:visibility="gone" />
 
     <!-- 头部底细线（同 web border-b white/10；仅手机；皮肤开时让位彩灯串） -->
