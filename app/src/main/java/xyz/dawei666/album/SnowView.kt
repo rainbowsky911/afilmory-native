@@ -201,6 +201,11 @@ class SnowView @JvmOverloads constructor(
         canvas.drawText("🎁", w * 0.07f + 38 * d, h - 3 * d, paint)
         paint.textSize = 36 * d
         canvas.drawText("⛄", w * 0.93f, h - 3 * d, paint)
+        // 底部也站鹿/Santa（用户反馈「只有上面有」）：左树旁站鹿、右雪人旁站 Santa
+        paint.textSize = 30 * d
+        canvas.drawText("🦌", w * 0.07f + 72 * d, h - 3 * d, paint)
+        paint.textSize = 34 * d
+        canvas.drawText("🎅", w * 0.93f - 44 * d, h - 3 * d, paint)
         paint.textAlign = Paint.Align.LEFT
     }
 
